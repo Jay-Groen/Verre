@@ -98,7 +98,7 @@ export function PrintGuide({ trip, onClose }: { trip: Trip; onClose: () => void 
         <h2>Route</h2>
         <table className="pg-table">
           <tbody>
-            {slots.map((s) => {
+            {slots.filter((s) => !s.dayTrip).map((s) => {
               const stop = stops.find((x) => x.id === s.toId)
               const l = s.leg
               const h = legHours(l)
@@ -145,6 +145,7 @@ export function PrintGuide({ trip, onClose }: { trip: Trip; onClose: () => void 
               <h3>
                 Dag {d.index + 1} · {fmtLong(d.date)}
                 {d.stop && <span className="pg-muted"> · {d.stop.city}</span>}
+                {d.dayTrip && <span className="pg-muted"> · dagtrip naar {d.dayTrip.city}</span>}
               </h3>
               {plan.entries.length === 0 ? (
                 <p className="pg-muted">Vrije dag</p>

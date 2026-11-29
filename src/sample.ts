@@ -68,6 +68,12 @@ export function sampleJapanTrip(): Trip {
     leg('home', { mode: 'Vlucht', date: '2027-04-15', depart: '10:55', arrive: '17:40', durationH: 13.75, carrier: 'KLM KL862', cost: 850, currency: 'EUR', booked: true, paidBy: 'Sam', booking: { ref: 'XK7P2Q' } }),
   ]
 
+  const nara = { id: uid(), date: '2027-04-12', city: 'Nara', lat: 34.6851, lng: 135.8048 }
+  legs.push(
+    leg(`dt:${nara.id}:out`, { mode: 'Trein', date: nara.date, depart: '08:40', arrive: '09:25', carrier: 'Kintetsu Nara-lijn', cost: 1360, currency: 'JPY', booked: false }),
+    leg(`dt:${nara.id}:back`, { mode: 'Trein', date: nara.date, depart: '16:30', arrive: '17:15', carrier: 'Kintetsu Nara-lijn', currency: 'JPY', booked: false }),
+  )
+
   let order = 0
   const act = (
     date: string,
@@ -102,7 +108,9 @@ export function sampleJapanTrip(): Trip {
     act('2027-04-08', 'Kiyomizu-dera', 34.9949, 135.785, '11:00', 2, 500),
     act('2027-04-09', 'Arashiyama bamboebos', 35.017, 135.6713, '08:00', 3),
     { ...act('2027-04-09', 'Kinkaku-ji', 35.0394, 135.7292, '13:30', 1.5, 500), place: { name: 'Kinkaku-ji', lat: 35.0394, lng: 135.7292, hours: 'Mo-Su 09:00-17:00' } },
-    act('2027-04-12', 'Dagtrip Nara: herten & Tōdai-ji', 34.6851, 135.843, '09:00', 6, 1500),
+    act('2027-04-12', 'Herten in het Nara-park', 34.6851, 135.843, undefined, 2),
+    act('2027-04-12', 'Tōdai-ji', 34.689, 135.8398, undefined, 1.5, 800),
+    act('2027-04-12', 'Lunch bij Naramachi', 34.6773, 135.8306, undefined, 1),
     act('2027-04-12', 'Dōtonbori street food', 34.6687, 135.5013, '19:00', 2),
     act('2027-04-13', 'Osaka Castle', 34.6873, 135.5262, '10:00', 2, 600),
   ]
@@ -156,6 +164,7 @@ export function sampleJapanTrip(): Trip {
     budget: 6500,
     stops,
     legs,
+    dayTrips: [nara],
     activities,
     ideas,
     expenses: [

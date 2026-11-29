@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Leg, Stop, Trip } from '../types'
 import { MODE_ICON } from '../types'
-import { fmtDuration, legHours, legSlots, needsLeg, newLeg, type LegSlot } from '../lib/legs'
+import { HOME, fmtDuration, legHours, legSlots, needsLeg, newLeg, type LegSlot } from '../lib/legs'
 import { removeBookingFiles } from '../lib/files'
 import { useStore } from '../store'
 import { STOP_COLORS, fmtMoney, sortStops, uid } from '../lib/plan'
@@ -106,11 +106,19 @@ export function RouteView({ trip }: { trip: Trip }) {
                     {s.booking?.files?.length ? ' · 📎' : ''}
                   </span>
                 </button>
+                {trip.dayTrips
+                  .filter((x) => s.start <= x.date && x.date < s.end)
+                  .sort((x, y) => x.date.localeCompare(y.date))
+                  .map((x) => (
+                    <div key={x.id} className="route-daytrip">
+                      🧭 Dagtrip naar <strong>{x.city}</strong> · {fmtDay(x.date)}
+                    </div>
+                  ))}
               </li>
             )
           })}
           <li>
-            <LegRow slot={slots[slots.length - 1]} onOpen={() => openLeg(slots[slots.length - 1])} />
+            <LegRow slot={slots.find((x) => x.toId === HOME)!} onOpen={() => openLeg(slots.find((x) => x.toId === HOME)!)} />
             <div className="home-end">🏠 Thuis</div>
           </li>
         </ol>

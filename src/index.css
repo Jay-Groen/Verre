@@ -1546,6 +1546,37 @@ main {
   color: var(--ok);
 }
 
+/* Day trips */
+.chip.daytrip {
+  border: 1px dashed color-mix(in srgb, var(--accent) 60%, var(--line));
+  background: color-mix(in srgb, var(--accent) 10%, var(--paper));
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.daytrip-hint {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0 1rem 0.9rem;
+  padding: 0.5rem 0.7rem;
+  font-size: 0.88rem;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--paper));
+  border: 1px dashed color-mix(in srgb, var(--accent) 40%, var(--line));
+}
+.daytrip-hint span {
+  flex: 1 1 260px;
+}
+.route-daytrip {
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin: 0.3rem 0 0 2.6rem;
+}
+
 /* Share */
 .share {
   display: grid;

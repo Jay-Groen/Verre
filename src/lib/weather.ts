@@ -96,31 +96,45 @@ export function useWeather(trip: Trip): Record<string, DayWeather> {
   const [weather, setWeather] = useState<Record<string, DayWeather>>({})
   const ranges = sortStops(trip.stops)
     .filter((s) => s.lat !== undefined && s.lng !== undefined)
-    .map((s) => ({ lat: s.lat!, lng: s.lng!, start: s.start, end: addDays(s.end, -1) > s.start ? addDays(s.end, -1) : s.start }))
-  // Laatste dag (vertrek) hoort bij de laatste stop.
+    .map((s) => ({ lat: s.lat!, lng: s.lng!, start: s.start, end: addDays(s.end, -1) > s.start ? addDays(s.end, -1) : s.start, away: false }))
+    // Op een dagtrip telt het weer op de bestemming.
+    .concat(
+      (trip.dayTrips ?? [])
+        .filter((d) => d.lat !== undefined && d.lng !== undefined)
+        .map((d) => ({ lat: d.lat!, lng: d.lng!, start: d.date, end: d.date, away: true })),
+    )
   const key = JSON.stringify(ranges)
 
   useEffect(() => {
     let cancelled = false
     const today = todayIso()
     const lastForecast = addDays(today, FORECAST_DAYS)
-    const jobs: Promise<Record<string, DayWeather>>[] = []
+    const jobs: Promise<{ away: boolean; data: Record<string, DayWeather> }>[] = []
+    const run = (r: (typeof ranges)[number], start: string, end: string, kind: DayWeather['kind']) =>
+      jobs.push(
+        fetchRange(r.lat, r.lng, start, end, kind)
+          .catch(() => ({}))
+          .then((data) => ({ away: r.away, data })),
+      )
     for (const r of ranges) {
       // Binnen 15 dagen: echte verwachting. Daarna (of in het verleden): vorig jaar ter indicatie.
       const fStart = r.start < today ? today : r.start
       const fEnd = r.end > lastForecast ? lastForecast : r.end
-      if (fStart <= fEnd) jobs.push(fetchRange(r.lat, r.lng, fStart, fEnd, 'forecast').catch(() => ({})))
+      if (fStart <= fEnd) run(r, fStart, fEnd, 'forecast')
       const lStart = r.start
       const lEnd = r.end
       if (daysBetween(today, lEnd) > FORECAST_DAYS || r.start < today)
-        jobs.push(fetchRange(r.lat, r.lng, lStart, lEnd, 'lastyear').catch(() => ({})))
+        run(r, lStart, lEnd, 'lastyear')
     }
     Promise.all(jobs).then((parts) => {
       if (cancelled) return
       const merged: Record<string, DayWeather> = {}
-      // Verwachting gaat voor vorig jaar.
-      for (const p of parts) for (const [d, w] of Object.entries(p)) if (w.kind === 'lastyear' && !merged[d]) merged[d] = w
-      for (const p of parts) for (const [d, w] of Object.entries(p)) if (w.kind === 'forecast') merged[d] = w
+      // Verwachting gaat voor vorig jaar, en een dagtrip-bestemming voor je verblijfsstad.
+      for (const away of [false, true]) {
+        const mine = parts.filter((p) => p.away === away)
+        for (const p of mine) for (const [d, w] of Object.entries(p.data)) if (w.kind === 'lastyear' && (away || !merged[d])) merged[d] = w
+        for (const p of mine) for (const [d, w] of Object.entries(p.data)) if (w.kind === 'forecast') merged[d] = w
+      }
       setWeather(merged)
     })
     return () => {

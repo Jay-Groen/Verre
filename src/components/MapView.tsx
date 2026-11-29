@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { CircleMarker, MapContainer, Polyline, Popup, TileLayer, Tooltip, useMap } from 'react-leaflet'
 import type { LatLngTuple } from 'leaflet'
 import 'leaflet/dist/leaflet.css'
@@ -108,10 +108,15 @@ export function MapView({ trip }: { trip: Trip }) {
     : []
 
   const visibleStops = day === 'all' ? stops : stops.filter((s) => s.id === dayInfo?.stop?.id)
+  const dayTrips = trip.dayTrips
+    .filter((d) => d.lat !== undefined && d.lng !== undefined)
+    .filter((d) => day === 'all' || d.date === day)
+    .map((d) => ({ d, base: days.find((x) => x.date === d.date)?.stop }))
   const points: LatLngTuple[] = [
     ...visibleStops.map((s) => [s.lat!, s.lng!] as LatLngTuple),
     ...acts.map((a) => [a.place!.lat!, a.place!.lng!] as LatLngTuple),
     ...ideas.map((i) => [i.place!.lat!, i.place!.lng!] as LatLngTuple),
+    ...dayTrips.map(({ d }) => [d.lat!, d.lng!] as LatLngTuple),
   ]
 
   return (
@@ -179,6 +184,33 @@ export function MapView({ trip }: { trip: Trip }) {
               pathOptions={{ color: dayInfo.stop?.color ?? '#e0603f', weight: 3, opacity: 0.6 }}
             />
           )}
+          {dayTrips.map(({ d, base }) => (
+            <Fragment key={d.id}>
+              {base?.lat !== undefined && (
+                <Polyline
+                  positions={[[base.lat, base.lng!], [d.lat!, d.lng!]]}
+                  pathOptions={{ color: '#e0603f', weight: 2, dashArray: '4 8', opacity: 0.8 }}
+                />
+              )}
+              <CircleMarker
+                center={[d.lat!, d.lng!]}
+                radius={9}
+                pathOptions={{ color: '#e0603f', weight: 3, fillColor: '#fff', fillOpacity: 1 }}
+              >
+                <Tooltip direction="top" offset={[0, -8]}>
+                  🧭 Dagtrip {d.city}
+                </Tooltip>
+                <Popup>
+                  <strong>🧭 Dagtrip naar {d.city}</strong>
+                  <br />
+                  {fmtDay(d.date)}
+                  {base && ` · vanuit ${base.city}`}
+                  <br />
+                  <NavLink to={{ lat: d.lat, lng: d.lng }} label="Route hierheen" />
+                </Popup>
+              </CircleMarker>
+            </Fragment>
+          ))}
           {visibleStops.map((s) => (
             <CircleMarker
               key={s.id}

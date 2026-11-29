@@ -47,6 +47,7 @@ export function TodayView({ trip, onOpenDays }: { trip: Trip; onOpenDays: () => 
         <small>
           Dag {d.index + 1} van {days.length}
           {stay && ` · ${stay.city}`}
+          {d.dayTrip && ` · dagtrip naar ${d.dayTrip.city}`}
         </small>
         <h2>{fmtLong(d.date)}</h2>
         <span className="today-clock">

@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
 import type { Idea, Trip } from '../types'
 import { useStore } from '../store'
-import { buildDays, fitIdea, fmtHours, fmtMoney, norm, sortStops, type DayInfo, type Fit } from '../lib/plan'
+import { buildDays, dayCity, fitIdea, fmtHours, fmtMoney, norm, sortStops, type DayInfo, type Fit } from '../lib/plan'
 import { fmtDay } from '../lib/dates'
-import { newIdea, planIdea } from '../lib/actions'
+import { ensureDayTrip, newIdea, planIdea } from '../lib/actions'
 import { IdeaForm } from './forms'
 import { Empty } from './ui'
 import { peopleOf } from '../lib/split'
@@ -84,9 +84,13 @@ export function IdeasView({ trip }: { trip: Trip }) {
 
   // Groepeer per stad in de volgorde van de route.
   const groups: Group[] = []
-  const routeCities = [...new Set(sortStops(trip.stops).map((s) => s.city))]
+  // Steden op je route, en daarna de bestemmingen van je dagtrips.
+  const routeCities: string[] = []
+  for (const c of [...sortStops(trip.stops).map((s) => s.city), ...[...trip.dayTrips].sort((a, b) => a.date.localeCompare(b.date)).map((d) => d.city)])
+    if (!routeCities.some((x) => norm(x) === norm(c))) routeCities.push(c)
   for (const city of routeCities) {
-    const cityDays = days.filter((d) => norm(d.stop?.city) === norm(city))
+    const cityDays = days.filter((d) => norm(dayCity(d)) === norm(city))
+    const isDayTrip = !trip.stops.some((s) => norm(s.city) === norm(city))
     const free = cityDays.reduce((n, d) => n + Math.max(0, d.capacityH - d.loadH), 0)
     const ideas = shown.filter((x) => norm(x.idea.city) === norm(city))
     const openH = all
@@ -95,7 +99,7 @@ export function IdeasView({ trip }: { trip: Trip }) {
     groups.push({
       key: city,
       title: city,
-      sub: `${cityDays.length} ${cityDays.length === 1 ? 'dag' : 'dagen'} · ${fmtHours(free)} vrij · ${fmtHours(openH)} aan open ideeën`,
+      sub: `${isDayTrip ? '🧭 dagtrip · ' : ''}${cityDays.length} ${cityDays.length === 1 ? 'dag' : 'dagen'} · ${fmtHours(free)} vrij · ${fmtHours(openH)} aan open ideeën`,
       days: cityDays,
       ideas,
       onRoute: true,
@@ -184,6 +188,12 @@ export function IdeasView({ trip }: { trip: Trip }) {
                   me={me}
                   onVote={() => vote(idea.id)}
                   onPlan={(date) => plan(idea.id, date)}
+                  onPlanDayTrip={(date) =>
+                    update((t) => {
+                      planIdea(t, idea.id, date)
+                      if (idea.city) ensureDayTrip(t, date, idea.city, idea.place)
+                    })
+                  }
                   onUnplan={() =>
                     update((t) => {
                       t.activities = t.activities.filter((a) => a.ideaId !== idea.id)
@@ -252,7 +262,9 @@ function IdeaCard({
   onDrop,
   me,
   onVote,
+  onPlanDayTrip,
 }: {
+  onPlanDayTrip: (date: string) => void
   idea: Idea
   fit: Fit
   days: DayInfo[]
@@ -331,7 +343,7 @@ function IdeaCard({
         {fit.kind === 'offroute' && (
           <>
             <span>🧭 {fit.city} staat niet op je route.</span>
-            <DayPicker days={days.map((d) => d.date)} dayNo={dayNo} onPick={onPlan} label="Plan als dagtrip…" />
+            <DayPicker days={days.filter((d) => d.stop && !d.travelFrom && !d.goingHome).map((d) => d.date)} dayNo={dayNo} onPick={onPlanDayTrip} label="Plan als dagtrip…" />
           </>
         )}
         {fit.kind === 'nocity' && (
@@ -388,7 +400,7 @@ function QuickAdd({ trip, onReady }: { trip: Trip; onReady: (i: Idea) => void })
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string>()
-  const routeCities = [...new Set(trip.stops.map((s) => s.city))]
+  const routeCities = [...new Set([...trip.stops.map((s) => s.city), ...trip.dayTrips.map((d) => d.city)])]
 
   const submit = async () => {
     const value = text.trim()

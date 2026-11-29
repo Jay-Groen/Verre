@@ -59,7 +59,7 @@ export function BookingsView({ trip }: { trip: Trip }) {
           key: 'leg' + x.toId,
           kind: 'leg',
           icon: l ? MODE_ICON[l.mode] : '🧭',
-          title: `${x.fromName} → ${x.toName}`,
+          title: `${x.dayTrip ? 'Dagtrip: ' : ''}${x.fromName} → ${x.toName}`,
           sub: l
             ? [fmtDay(l.date), l.depart && `${l.depart}${l.arrive ? `–${l.arrive}` : ''}`, l.carrier].filter(Boolean).join(' · ')
             : `${fmtDay(x.date)} · nog geen vervoer ingevuld`,

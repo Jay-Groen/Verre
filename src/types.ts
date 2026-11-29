@@ -55,6 +55,17 @@ export interface Stop {
   paidBy?: string
 }
 
+/** Een dag waarop je vanuit je verblijf een uitstapje maakt naar een andere plaats. */
+export interface DayTrip {
+  id: string
+  date: string
+  /** Bestemming, bijv. 'Nara'. */
+  city: string
+  lat?: number
+  lng?: number
+  notes?: string
+}
+
 export const TRANSPORT_MODES = ['Vlucht', 'Trein', 'Bus', 'Auto', 'Boot', 'Anders'] as const
 export type TransportMode = (typeof TRANSPORT_MODES)[number]
 export const MODE_ICON: Record<TransportMode, string> = {
@@ -68,7 +79,8 @@ export const MODE_ICON: Record<TransportMode, string> = {
 
 /**
  * Vervoer naar een stop. Het vertrekpunt volgt uit de route: de vorige stop,
- * of thuis voor de eerste stop. `toId: 'home'` is de terugreis.
+ * of thuis voor de eerste stop. `toId: 'home'` is de terugreis, en
+ * `dt:<id>:out` / `dt:<id>:back` is de heen- en terugweg van een dagtrip.
  */
 export interface Leg {
   id: string
@@ -186,6 +198,7 @@ export interface Trip {
   budget?: number
   stops: Stop[]
   legs: Leg[]
+  dayTrips: DayTrip[]
   activities: Activity[]
   ideas: Idea[]
   expenses: Expense[]

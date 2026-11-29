@@ -14,6 +14,7 @@ export function normalizeTrip(raw: Trip & LegacyTrip): Trip {
   if (!t.rate) t.rate = t.jpyPerEur ?? 1
   if (t.budget === undefined && t.budgetEUR !== undefined) t.budget = t.budgetEUR
   if (!t.legs) t.legs = []
+  if (!t.dayTrips) t.dayTrips = []
   delete t.jpyPerEur
   delete t.budgetEUR
   return t

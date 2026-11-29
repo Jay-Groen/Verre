@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react'
 import type { Activity, Trip } from '../types'
 import { useStore } from '../store'
-import { buildDays, fitIdea, fmtHome, fmtHours, fmtMoney, norm, toHome, type DayInfo } from '../lib/plan'
+import { buildDays, dayCity, fitIdea, fmtHome, fmtHours, fmtMoney, norm, toHome, uid, type DayInfo } from '../lib/plan'
 import { fmtLong } from '../lib/dates'
-import { moveActivity, newActivity, planIdea } from '../lib/actions'
-import { ActivityForm } from './forms'
+import { deleteDayTrip, moveActivity, newActivity, planIdea, saveDayTrip } from '../lib/actions'
+import { ActivityForm, DayTripForm, type DayTripDraft } from './forms'
+import { haversine } from '../lib/schedule'
+import { cityAt } from '../lib/linkparse'
 import { MODE_ICON } from '../types'
 import { fmtDuration, fromMin, legSlots } from '../lib/legs'
 import { scheduleDay, sortDayByTime } from '../lib/schedule'
@@ -28,6 +30,35 @@ export function DaysView({ trip, onGoRoute }: { trip: Trip; onGoRoute: () => voi
   const [editing, setEditing] = useState<{ act: Activity; isNew: boolean } | null>(null)
   const [openIdeas, setOpenIdeas] = useState<string | null>(null)
   const [dragOver, setDragOver] = useState<string | null>(null)
+  const [editingDT, setEditingDT] = useState<{ draft: DayTripDraft; isNew: boolean; base?: string } | null>(null)
+  const [looking, setLooking] = useState<string | null>(null)
+  const openDayTrip = (d: DayInfo) => {
+    const dt = d.dayTrip
+    if (dt)
+      setEditingDT({
+        draft: { dayTrip: dt, out: trip.legs.find((l) => l.toId === `dt:${dt.id}:out`), back: trip.legs.find((l) => l.toId === `dt:${dt.id}:back`) },
+        isNew: false,
+        base: d.stop?.city,
+      })
+    else setEditingDT({ draft: { dayTrip: { id: uid(), date: d.date, city: '' } }, isNew: true, base: d.stop?.city })
+  }
+  /** Activiteit die zo ver van je verblijf ligt dat het eigenlijk een dagtrip is. */
+  const farAway = (d: DayInfo) => {
+    if (d.dayTrip || d.travelFrom || d.goingHome || d.stop?.lat === undefined) return undefined
+    const home = { lat: d.stop.lat, lng: d.stop.lng! }
+    return d.activities
+      .filter((a) => a.place?.lat !== undefined && a.place.lng !== undefined)
+      .map((a) => ({ a, km: haversine(home, { lat: a.place!.lat!, lng: a.place!.lng! }) }))
+      .filter((x) => x.km >= 25)
+      .sort((x, y) => y.km - x.km)[0]
+  }
+  const suggestDayTrip = async (d: DayInfo, a: Activity) => {
+    setLooking(d.date)
+    const p = a.place!
+    const city = (await cityAt(p.lat!, p.lng!)) ?? p.name
+    setLooking(null)
+    setEditingDT({ draft: { dayTrip: { id: uid(), date: d.date, city, lat: p.lat, lng: p.lng } }, isNew: true, base: d.stop?.city })
+  }
   const weather = useWeather(trip)
 
   if (days.length === 0)
@@ -46,7 +77,7 @@ export function DaysView({ trip, onGoRoute }: { trip: Trip; onGoRoute: () => voi
   const openIdeasFor = (d: DayInfo) =>
     trip.ideas.filter((i) => {
       const f = fitIdea(i, trip, days)
-      return (f.kind === 'fits' || f.kind === 'full') && norm(i.city) === norm(d.stop?.city)
+      return (f.kind === 'fits' || f.kind === 'full') && norm(i.city) === norm(dayCity(d))
     })
 
   return (
@@ -61,7 +92,7 @@ export function DaysView({ trip, onGoRoute }: { trip: Trip; onGoRoute: () => voi
         const plan = scheduleDay(d)
         const busyH = d.loadH + plan.moveMin / 60
         const over = busyH > d.capacityH
-        const travelLeg = d.legs[0]
+        const travelLeg = d.legs.find((l) => !l.toId.startsWith('dt:')) ?? d.legs[0]
         const suggestions = openIdeasFor(d)
         const dayCost = d.activities.reduce(
           (n, a) => n + (a.cost ? toHome(a.cost, a.currency, trip) : 0),
@@ -90,6 +121,11 @@ export function DaysView({ trip, onGoRoute }: { trip: Trip; onGoRoute: () => voi
                 <h3>{fmtLong(d.date)}</h3>
                 <div className="chips">
                   {d.stop && <span className="chip city">{d.stop.city}</span>}
+                  {d.dayTrip && (
+                    <button className="chip daytrip" onClick={() => openDayTrip(d)} title="Dagtrip bewerken">
+                      {travelLeg && d.legs.some((l) => l.toId.startsWith('dt:')) ? MODE_ICON[travelLeg.mode] : '🧭'} Dagtrip {d.dayTrip.city}
+                    </button>
+                  )}
                   {weather[d.date] && (
                     <span className={'chip weather ' + weather[d.date].kind} title={weatherTitle(weather[d.date])}>
                       {weatherIcon(weather[d.date].code)[0]} {Math.round(weather[d.date].tmax)}°
@@ -211,7 +247,12 @@ export function DaysView({ trip, onGoRoute }: { trip: Trip; onGoRoute: () => voi
                   className={'btn small ghost idea-toggle' + (openIdeas === d.date ? ' on' : '')}
                   onClick={() => setOpenIdeas(openIdeas === d.date ? null : d.date)}
                 >
-                  💡 {suggestions.length} {suggestions.length === 1 ? 'idee past' : 'ideeën passen'} in {d.stop?.city}
+                  💡 {suggestions.length} {suggestions.length === 1 ? 'idee past' : 'ideeën passen'} in {dayCity(d)}
+                </button>
+              )}
+              {!d.dayTrip && d.stop && !d.travelFrom && !d.goingHome && (
+                <button className="btn small ghost" onClick={() => openDayTrip(d)} title="Een uitstapje naar een andere plaats">
+                  🧭 Dagtrip
                 </button>
               )}
               {plan.unsorted && (
@@ -232,6 +273,22 @@ export function DaysView({ trip, onGoRoute }: { trip: Trip; onGoRoute: () => voi
                 </small>
               )}
             </footer>
+
+            {(() => {
+              const far = farAway(d)
+              if (!far) return null
+              return (
+                <div className="daytrip-hint">
+                  <span>
+                    📍 <strong>{far.a.title}</strong> ligt {Math.round(far.km)} km van {d.stop?.stayName ?? `je verblijf in ${d.stop?.city}`}. Is dit
+                    een dagtrip?
+                  </span>
+                  <button className="btn small primary" disabled={looking === d.date} onClick={() => suggestDayTrip(d, far.a)}>
+                    {looking === d.date ? 'Even kijken…' : 'Als dagtrip instellen'}
+                  </button>
+                </div>
+              )
+            })()}
 
             {openIdeas === d.date && suggestions.length > 0 && (
               <ul className="suggestions">
@@ -257,6 +314,28 @@ export function DaysView({ trip, onGoRoute }: { trip: Trip; onGoRoute: () => voi
           </section>
         )
       })}
+
+      {editingDT && (
+        <DayTripForm
+          trip={trip}
+          initial={editingDT.draft}
+          baseCity={editingDT.base}
+          onClose={() => setEditingDT(null)}
+          onDelete={
+            editingDT.isNew
+              ? undefined
+              : () => {
+                  removeBookingFiles(editingDT.draft.out?.booking)
+                  update((t) => deleteDayTrip(t, editingDT.draft.dayTrip.id))
+                  setEditingDT(null)
+                }
+          }
+          onSave={(draft) => {
+            update((t) => saveDayTrip(t, draft))
+            setEditingDT(null)
+          }}
+        />
+      )}
 
       {editing && (
         <ActivityForm

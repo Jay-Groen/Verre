@@ -1,4 +1,4 @@
-import type { Activity, Idea, Leg, Stop, Trip } from '../types'
+import type { Activity, DayTrip, Idea, Leg, Stop, Trip } from '../types'
 import { sortActivities, uid } from './plan'
 import { addDays, daysBetween } from './dates'
 
@@ -82,6 +82,11 @@ export function duplicateTrip(src: Trip, name: string, startDate: string): Trip 
   const shift = daysBetween(src.startDate, startDate)
   const mv = (d: string) => addDays(d, shift)
   const stopIds = new Map(src.stops.map((s) => [s.id, uid()]))
+  const dtIds = new Map((src.dayTrips ?? []).map((d) => [d.id, uid()]))
+  const legTo = (to: string) => {
+    const m = to.match(/^dt:(.+):(out|back)$/)
+    return m ? `dt:${dtIds.get(m[1]) ?? m[1]}:${m[2]}` : (stopIds.get(to) ?? to)
+  }
   const ideaIds = new Map(src.ideas.map((i) => [i.id, uid()]))
   return {
     ...structuredClone(src),
@@ -93,11 +98,12 @@ export function duplicateTrip(src: Trip, name: string, startDate: string): Trip 
     legs: src.legs.map((l) => ({
       ...l,
       id: uid(),
-      toId: stopIds.get(l.toId) ?? l.toId,
+      toId: legTo(l.toId),
       date: mv(l.date),
       booked: false,
       booking: undefined,
     })),
+    dayTrips: (src.dayTrips ?? []).map((d) => ({ ...d, id: dtIds.get(d.id)!, date: mv(d.date) })),
     ideas: src.ideas.map((i) => ({ ...i, id: ideaIds.get(i.id)!, votes: undefined })),
     activities: src.activities.map((a) => ({
       ...a,
@@ -111,4 +117,27 @@ export function duplicateTrip(src: Trip, name: string, startDate: string): Trip 
     packing: src.packing.map((p) => ({ ...p, id: uid(), done: false })),
     updatedAt: new Date().toISOString(),
   }
+}
+
+/** Slaat een dagtrip op met (optioneel) het vervoer heen en terug. Eén dagtrip per dag. */
+export function saveDayTrip(trip: Trip, d: { dayTrip: DayTrip; out?: Leg; back?: Leg }) {
+  const dt = d.dayTrip
+  const gone = trip.dayTrips.filter((x) => x.id !== dt.id && x.date === dt.date).map((x) => x.id)
+  trip.dayTrips = trip.dayTrips.filter((x) => x.id !== dt.id && !gone.includes(x.id))
+  trip.dayTrips.push(dt)
+  const mine = (to: string) => [dt.id, ...gone].some((id) => to === `dt:${id}:out` || to === `dt:${id}:back`)
+  trip.legs = trip.legs.filter((l) => !mine(l.toId))
+  if (d.out) trip.legs.push({ ...d.out, toId: `dt:${dt.id}:out`, date: dt.date })
+  if (d.back) trip.legs.push({ ...d.back, toId: `dt:${dt.id}:back`, date: dt.date })
+}
+
+export function deleteDayTrip(trip: Trip, id: string) {
+  trip.dayTrips = trip.dayTrips.filter((x) => x.id !== id)
+  trip.legs = trip.legs.filter((l) => l.toId !== `dt:${id}:out` && l.toId !== `dt:${id}:back`)
+}
+
+/** Zet een dagtrip op een dag als die er nog geen heeft (bijv. bij het plannen van een idee elders). */
+export function ensureDayTrip(trip: Trip, date: string, city: string, pos?: { lat?: number; lng?: number }) {
+  if (trip.dayTrips.some((x) => x.date === date)) return
+  trip.dayTrips.push({ id: uid(), date, city, lat: pos?.lat, lng: pos?.lng })
 }

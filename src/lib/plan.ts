@@ -1,4 +1,4 @@
-import type { Activity, Currency, Idea, Leg, Stop, Trip } from '../types'
+import type { Activity, Currency, DayTrip, Idea, Leg, Stop, Trip } from '../types'
 import { dateRange } from './dates'
 import { legHours } from './legs'
 import { openOn } from './hours'
@@ -6,6 +6,11 @@ import { openOn } from './hours'
 /** Uren die je op een gewone dag kunt vullen, en op een reisdag. */
 export const DAY_CAPACITY_H = 9
 export const TRAVEL_DAY_CAPACITY_H = 5
+/** Dagtrip zonder ingevulde reistijden: we rekenen ongeveer 2 uur heen en terug. */
+export const DAYTRIP_CAPACITY_H = 7
+
+/** De plaats waar je die dag bent: de dagtrip-bestemming, anders je verblijfsstad. */
+export const dayCity = (d: DayInfo) => d.dayTrip?.city ?? d.stop?.city
 
 export const norm = (s?: string) => (s ?? '').trim().toLowerCase()
 
@@ -21,6 +26,8 @@ export interface DayInfo {
   activities: Activity[]
   /** Vervoer dat op deze dag vertrekt. */
   legs: Leg[]
+  /** Uitstapje naar een andere plaats, vanuit je verblijf. */
+  dayTrip?: DayTrip
   loadH: number
   capacityH: number
 }
@@ -43,12 +50,15 @@ export function buildDays(trip: Trip): DayInfo[] {
     const loadH = activities.reduce((n, a) => n + (a.durationH || 0), 0)
     const legs = trip.legs.filter((l) => l.date === date).sort((a, b) => (a.depart ?? '').localeCompare(b.depart ?? ''))
     const known = legs.map(legHours)
+    const dayTrip = trip.dayTrips?.find((x) => x.date === date)
     const capacityH =
       legs.length && known.every((h) => h !== undefined)
         ? Math.max(1, DAY_CAPACITY_H - known.reduce((n, h) => n + h! + 0.5, 0))
         : travelFrom || goingHome || legs.length
           ? TRAVEL_DAY_CAPACITY_H
-          : DAY_CAPACITY_H
+          : dayTrip
+            ? DAYTRIP_CAPACITY_H
+            : DAY_CAPACITY_H
     return {
       date,
       index,
@@ -57,6 +67,7 @@ export function buildDays(trip: Trip): DayInfo[] {
       goingHome,
       activities,
       legs,
+      dayTrip,
       loadH,
       capacityH,
     }
@@ -86,7 +97,7 @@ export function fitIdea(idea: Idea, trip: Trip, days: DayInfo[]): Fit {
 
   if (!norm(idea.city)) return { kind: 'nocity', options: withFree(days) }
 
-  const cityDays = days.filter((d) => norm(d.stop?.city) === norm(idea.city))
+  const cityDays = days.filter((d) => norm(dayCity(d)) === norm(idea.city))
   if (cityDays.length === 0) return { kind: 'offroute', city: idea.city! }
 
   const options = withFree(cityDays)

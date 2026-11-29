@@ -1,6 +1,6 @@
 import type { Activity, Leg, Trip } from '../types'
 import type { DayInfo } from './plan'
-import { legHours, toMin } from './legs'
+import { dayTripOfLeg, legHours, toMin } from './legs'
 
 /** Hier begint een dag als je nergens een tijd voor hebt opgegeven. */
 export const DAY_START = 9 * 60
@@ -78,12 +78,15 @@ export function scheduleDay(day: DayInfo): { entries: Entry[]; moveMin: number; 
   const entries: Entry[] = []
   const pending = [...legs].sort((x, y) => x.start - y.start)
 
+  const away = hasPos(day.dayTrip) ? { lat: day.dayTrip.lat, lng: day.dayTrip.lng } : undefined
   const flushLeg = () => {
     const l = pending.shift()!
     entries.push(l)
-    cursor = Math.max(cursor, l.end + AFTER_ARRIVAL)
+    const dt = dayTripOfLeg(l.leg)
+    cursor = Math.max(cursor, l.end + (dt ? 10 : AFTER_ARRIVAL))
     lastEnd = Math.max(lastEnd, l.end)
-    pos = after ?? pos
+    // Na de heenweg van een dagtrip ben je op de bestemming, anders bij je verblijf.
+    pos = dt?.dir === 'out' ? (away ?? pos) : (after ?? pos)
   }
   const moveTo = (dest?: LatLng) => (pos && dest ? estimateMove(pos, dest) : undefined)
 

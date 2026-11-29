@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import type { Activity, Idea, Leg, Stop, Trip } from '../types'
+import type { Activity, DayTrip, Idea, Leg, Stop, Trip } from '../types'
 import { IDEA_CATEGORIES, MODE_ICON, TRANSPORT_MODES } from '../types'
 import { BookingFields, cleanupRemoved, tidyBooking } from './BookingFields'
 import { fmtDuration, legHours, toMin as toMinutes, type LegSlot } from '../lib/legs'
 import { Field, HoursInput, Modal, MoneyInput, NavLink, PlaceInput } from './ui'
 import { checkHours } from '../lib/hours'
-import { buildDays, sortStops, tripCurrencies } from '../lib/plan'
+import { buildDays, sortStops, tripCurrencies, uid } from '../lib/plan'
 import { fmtDay } from '../lib/dates'
 
 function Footer({ onDelete, onCancel, canSave }: { onDelete?: () => void; onCancel: () => void; canSave: boolean }) {
@@ -378,6 +378,142 @@ export function LegForm({
         <BookingFields value={l.booking} onChange={(booking) => set({ booking })} />
         <Field label="Notities" wide>
           <textarea rows={2} value={l.notes ?? ''} placeholder="Overstap, stoelnummers, ophaallocatie…" onChange={(e) => set({ notes: e.target.value || undefined })} />
+        </Field>
+      </form>
+    </Modal>
+  )
+}
+
+export interface DayTripDraft {
+  dayTrip: DayTrip
+  out?: Leg
+  back?: Leg
+}
+
+/** Dagtrip: bestemming plus vervoer heen en terug (optioneel). */
+export function DayTripForm({
+  trip,
+  initial,
+  baseCity,
+  onSave,
+  onDelete,
+  onClose,
+}: {
+  trip: Trip
+  initial: DayTripDraft
+  baseCity?: string
+  onSave: (d: DayTripDraft) => void
+  onDelete?: () => void
+  onClose: () => void
+}) {
+  const [dt, setDt] = useState(initial.dayTrip)
+  const blankLeg = (dir: 'out' | 'back'): Leg => ({
+    id: uid(),
+    toId: `dt:${dt.id}:${dir}`,
+    mode: initial.out?.mode ?? 'Trein',
+    date: dt.date,
+    currency: trip.localCurrency,
+    booked: false,
+  })
+  const [out, setOut] = useState<Leg>(initial.out ?? blankLeg('out'))
+  const [back, setBack] = useState<Leg>(initial.back ?? blankLeg('back'))
+  const mode = out.mode
+  const setMode = (m: Leg['mode']) => {
+    setOut((x) => ({ ...x, mode: m }))
+    setBack((x) => ({ ...x, mode: m }))
+  }
+  // Vervoer telt pas als er iets is ingevuld; anders laten we het weg.
+  const filled = (l: Leg) => !!(l.depart || l.arrive || l.carrier?.trim() || l.cost || l.booked || tidyBooking(l.booking))
+  const city = dt.city.trim()
+
+  return (
+    <Modal
+      title={onDelete ? `Dagtrip naar ${initial.dayTrip.city}` : 'Dagtrip instellen'}
+      onClose={onClose}
+      footer={<Footer onDelete={onDelete} onCancel={onClose} canSave={!!city} />}
+    >
+      <form
+        id="modal-form"
+        className="form-grid"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (!city) return
+          const outB = tidyBooking(out.booking)
+          cleanupRemoved(initial.out?.booking, outB)
+          onSave({
+            dayTrip: { ...dt, city, notes: dt.notes?.trim() || undefined },
+            out: filled(out) ? { ...out, date: dt.date, carrier: out.carrier?.trim() || undefined, booking: outB } : undefined,
+            back: filled(back) ? { ...back, date: dt.date, carrier: (back.carrier ?? out.carrier)?.trim() || undefined } : undefined,
+          })
+        }}
+      >
+        <p className="muted wide-note">
+          Je slaapt gewoon {baseCity ? `in ${baseCity}` : 'in je verblijf'}, maar brengt de dag door in een andere plaats.
+          Ideeën voor die plaats passen dan op deze dag.
+        </p>
+        <Field label="Bestemming" wide>
+          <PlaceInput
+            value={{ name: dt.city, lat: dt.lat, lng: dt.lng }}
+            placeholder="Bijv. Nara of Sintra"
+            onChange={(p) => setDt({ ...dt, city: p?.name ?? '', lat: p?.lat, lng: p?.lng })}
+          />
+        </Field>
+        <Field label="Datum">
+          <input type="date" value={dt.date} min={trip.startDate} max={trip.endDate} onChange={(e) => setDt({ ...dt, date: e.target.value })} />
+        </Field>
+        <span className="field" />
+        <div className="field wide">
+          <span>Vervoer</span>
+          <div className="seg modes">
+            {TRANSPORT_MODES.map((m) => (
+              <button type="button" key={m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>
+                <span aria-hidden>{MODE_ICON[m]}</span> {m}
+              </button>
+            ))}
+          </div>
+        </div>
+        <Field label="Heen: vertrek">
+          <input type="time" value={out.depart ?? ''} onChange={(e) => setOut({ ...out, depart: e.target.value || undefined })} />
+        </Field>
+        <Field label="Heen: aankomst">
+          <input type="time" value={out.arrive ?? ''} onChange={(e) => setOut({ ...out, arrive: e.target.value || undefined })} />
+        </Field>
+        <Field label="Terug: vertrek">
+          <input type="time" value={back.depart ?? ''} onChange={(e) => setBack({ ...back, depart: e.target.value || undefined })} />
+        </Field>
+        <Field label="Terug: aankomst">
+          <input type="time" value={back.arrive ?? ''} onChange={(e) => setBack({ ...back, arrive: e.target.value || undefined })} />
+        </Field>
+        <Field label="Lijn / maatschappij">
+          <input
+            value={out.carrier ?? ''}
+            placeholder="Bijv. Kintetsu Nara-lijn"
+            onChange={(e) => {
+              setOut({ ...out, carrier: e.target.value })
+              setBack({ ...back, carrier: e.target.value })
+            }}
+          />
+        </Field>
+        <Field label="Kosten heen en terug (totaal)">
+          <MoneyInput amount={out.cost} currency={out.currency} currencies={tripCurrencies(trip)} onChange={(cost, currency) => setOut({ ...out, cost, currency })} />
+        </Field>
+        <Field label="Status">
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={out.booked}
+              onChange={(e) => {
+                setOut({ ...out, booked: e.target.checked })
+                setBack({ ...back, booked: e.target.checked })
+              }}
+            />{' '}
+            Vervoer geboekt
+          </label>
+        </Field>
+        <span className="field" />
+        <BookingFields value={out.booking} onChange={(booking) => setOut({ ...out, booking })} />
+        <Field label="Notities" wide>
+          <textarea rows={2} value={dt.notes ?? ''} onChange={(e) => setDt({ ...dt, notes: e.target.value || undefined })} />
         </Field>
       </form>
     </Modal>

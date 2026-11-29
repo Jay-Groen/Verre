@@ -245,6 +245,7 @@ export const useStore = create<State>((set, get) => {
         rate: 1,
         stops: [],
         legs: [],
+        dayTrips: [],
         activities: [],
         ideas: [],
         expenses: [],

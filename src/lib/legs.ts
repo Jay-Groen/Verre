@@ -1,4 +1,4 @@
-import type { Leg, Stop, Trip } from '../types'
+import type { DayTrip, Leg, Stop, Trip } from '../types'
 import { sortStops, uid } from './plan'
 
 /** Een plek in de route waar vervoer hoort: heenreis, tussen twee stops, of terugreis. */
@@ -12,9 +12,25 @@ export interface LegSlot {
   /** Standaarddatum: aankomst bij de volgende stop, of de laatste dag. */
   date: string
   leg?: Leg
+  /** Gezet bij de heen- of terugweg van een dagtrip. */
+  dayTrip?: DayTrip
+  dir?: 'out' | 'back'
 }
 
 export const HOME = 'home'
+
+/** Sleutel van het vervoer van een dagtrip. */
+export const dayTripLegId = (id: string, dir: 'out' | 'back') => `dt:${id}:${dir}`
+
+/** Bij welke dagtrip hoort dit vervoer (als het dat doet)? */
+export function dayTripOfLeg(leg: Leg): { id: string; dir: 'out' | 'back' } | undefined {
+  const m = leg.toId.match(/^dt:(.+):(out|back)$/)
+  return m ? { id: m[1], dir: m[2] as 'out' | 'back' } : undefined
+}
+
+/** De stad waar je die nacht slaapt (of op de vertrekdag uitcheckt). */
+export const baseStop = (trip: Trip, date: string) =>
+  trip.stops.find((s) => s.start <= date && date < s.end) ?? trip.stops.find((s) => s.end === date)
 
 export function legSlots(trip: Trip): LegSlot[] {
   const stops = sortStops(trip.stops)
@@ -40,14 +56,29 @@ export function legSlots(trip: Trip): LegSlot[] {
     date: last.end,
     leg: trip.legs.find((l) => l.toId === HOME),
   })
+  for (const dt of [...(trip.dayTrips ?? [])].sort((a, b) => a.date.localeCompare(b.date))) {
+    const base = baseStop(trip, dt.date)?.city ?? 'Verblijf'
+    for (const dir of ['out', 'back'] as const) {
+      const toId = dayTripLegId(dt.id, dir)
+      slots.push({
+        toId,
+        fromName: dir === 'out' ? base : dt.city,
+        toName: dir === 'out' ? dt.city : base,
+        date: dt.date,
+        leg: trip.legs.find((l) => l.toId === toId),
+        dayTrip: dt,
+        dir,
+      })
+    }
+  }
   return slots
 }
 
 /** Hetzelfde verblijf in dezelfde stad achter elkaar heeft geen vervoer nodig. */
-export const needsLeg = (s: LegSlot) => !(s.from && s.to && s.from.city === s.to.city && s.from.end === s.to.start && s.from.stayName === s.to.stayName)
+export const needsLeg = (s: LegSlot) => !s.dayTrip && !(s.from && s.to && s.from.city === s.to.city && s.from.end === s.to.start && s.from.stayName === s.to.stayName)
 
 export function newLeg(trip: Trip, slot: LegSlot): Leg {
-  const far = !slot.from || !slot.to
+  const far = !slot.dayTrip && (!slot.from || !slot.to)
   return {
     id: uid(),
     toId: slot.toId,
