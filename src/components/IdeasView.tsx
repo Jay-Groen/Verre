@@ -5,6 +5,7 @@ import { buildDays, dayCity, fitIdea, fmtHours, fmtMoney, norm, sortStops, type 
 import { fmtDay } from '../lib/dates'
 import { ensureDayTrip, newIdea, planIdea } from '../lib/actions'
 import { IdeaForm } from './forms'
+import { ImportIdeasModal } from './ImportIdeasModal'
 import { Empty } from './ui'
 import { peopleOf } from '../lib/split'
 import { cityAt, findPlace, parseLink } from '../lib/linkparse'
@@ -53,6 +54,7 @@ export function IdeasView({ trip }: { trip: Trip }) {
   const [editing, setEditing] = useState<{ idea: Idea; isNew: boolean } | null>(null)
   const [filter, setFilter] = useState<Filter>('open')
   const [byVotes, setByVotes] = useState(false)
+  const [importing, setImporting] = useState(false)
   const { me, pick, people, canPick } = useMe(trip)
   const vote = (id: string) =>
     update((t) => {
@@ -147,6 +149,9 @@ export function IdeasView({ trip }: { trip: Trip }) {
               </button>
             ))}
           </div>
+          <button className="btn ghost" onClick={() => setImporting(true)} title="Ideeën uit een bestand toevoegen">
+            ⤒ Importeren
+          </button>
           <button className="btn primary" onClick={() => setEditing({ idea: newIdea(trip), isNew: true })}>
             + Idee toevoegen
           </button>
@@ -210,6 +215,8 @@ export function IdeasView({ trip }: { trip: Trip }) {
             </div>
           </section>
         ))}
+
+      {importing && <ImportIdeasModal trip={trip} onClose={() => setImporting(false)} />}
 
       {editing && (
         <IdeaForm

@@ -1473,6 +1473,52 @@ main {
   flex-basis: 100%;
 }
 
+/* Import */
+.import-pick {
+  display: grid;
+  gap: 0.8rem;
+}
+.import-pick p {
+  margin: 0;
+}
+.import-preview {
+  display: grid;
+  gap: 0.5rem;
+}
+.import-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+  max-height: 55vh;
+  overflow: auto;
+}
+.import-list li {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.5rem 0.6rem;
+  background: var(--paper);
+}
+.import-list li.off {
+  opacity: 0.55;
+}
+.import-list .check {
+  align-items: flex-start;
+  width: 100%;
+}
+.import-list input {
+  margin-top: 0.25rem;
+}
+.import-main {
+  display: grid;
+  gap: 0.1rem;
+}
+.import-notes {
+  color: var(--muted);
+  font-style: italic;
+}
+
 /* Votes */
 .vote {
   border: 1px solid var(--line);

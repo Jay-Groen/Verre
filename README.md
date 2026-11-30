@@ -16,6 +16,7 @@ Verre is een web-app om een reis overzichtelijk te plannen: verzamel ideeën, zi
 - **Weer**: per dag de verwachting (tot ~15 dagen vooruit) of, verder weg, het weer van dezelfde periode in een eerder jaar (via Open-Meteo).
 - **Snel ideeën toevoegen**: plak een link van Google Maps, Apple Kaarten, OpenStreetMap, TripAdvisor of een blog; naam, plek en stad worden waar mogelijk automatisch ingevuld.
 - **Openingstijden**: bij een plek in te vullen (of automatisch uit OpenStreetMap); je krijgt een waarschuwing als je iets plant op een dag of tijd dat het dicht is, en ideeën stellen geen dichte dagen meer voor.
+- **Ideeën importeren**: voeg in één keer een lijst ideeën toe uit een JSON-bestand (`{"ideas": [{"title": "…", "city": "…", "category": "…", "durationH": 2, "priority": 1, "cost": 0, "currency": "JPY", "notes": "…", "link": "https://…", "place": {"name": "…", "lat": 0, "lng": 0, "hours": "Mo-Su 09:00-17:00"}}]}`). Alleen `title` is verplicht; je ziet eerst een overzicht en dubbele ideeën staan standaard uit.
 - **Stemmen**: medereizigers geven ideeën een duim; sorteer op wat het populairst is.
 - **Kosten verdelen**: geef aan wie wat heeft betaald en over wie het verdeeld wordt; Verre rekent uit wie wie hoeveel moet terugbetalen.
 - **Exporteren**: alles naar je agenda (.ics), of een printbare reisgids (ook als PDF).
