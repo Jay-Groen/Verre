@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { loadProfiles, useProfileCache } from '../lib/profiles'
 import { useStore } from '../store'
 import { sampleJapanTrip } from '../sample'
 import { daysBetween, fmtDay, todayIso } from '../lib/dates'
@@ -15,6 +16,10 @@ export function TripList() {
   const [money, setMoney] = useState({ homeCurrency: 'EUR', localCurrency: 'EUR', rate: 1 })
   const [start, setStart] = useState(addDays(todayIso(), 90))
   const [end, setEnd] = useState(addDays(todayIso(), 103))
+  const byId = useProfileCache((s) => s.byId)
+  useEffect(() => {
+    loadProfiles(Object.values(access).flatMap((a) => (a.owner ? [] : [a.ownerId ?? ''])))
+  }, [access])
   const [copying, setCopying] = useState<{ trip: Trip; name: string; start: string } | null>(null)
 
   return (
@@ -52,7 +57,7 @@ export function TripList() {
             return (
               <article key={t.id} className="trip-card" onClick={() => select(t.id)}>
                 <h3>{t.name}</h3>
-                {guest && <span className="badge soft shared-badge">👥 van {access[t.id].ownerEmail ?? 'een medereiziger'}</span>}
+                {guest && <span className="badge soft shared-badge">👥 van {byId[access[t.id].ownerId ?? '']?.name ?? 'een medereiziger'}</span>}
                 <p>
                   {fmtDay(t.startDate)} – {fmtDay(t.endDate)} · {nights + 1} dagen
                 </p>

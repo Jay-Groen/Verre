@@ -2,7 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useTheme, type Theme } from './lib/theme'
 import { Wordmark } from './components/ui'
 import { useStore, useTrip } from './store'
-import { Login } from './components/Login'
+import { Login, NewPassword } from './components/Login'
+import { AccountPage, Avatar, PeoplePage, ProfilePage, navigate, useMyProfile, useRoute } from './components/People'
 import { TripList } from './components/TripList'
 import { DaysView } from './components/DaysView'
 import { IdeasView } from './components/IdeasView'
@@ -30,19 +31,31 @@ const TABS = [
 type Tab = (typeof TABS)[number]['id']
 
 export default function App() {
-  const { init, ready, mode, user } = useStore()
+  const { init, ready, mode, user, recovering } = useStore()
   const trip = useTrip()
+  const route = useRoute()
   const { theme, toggle } = useTheme()
   useEffect(() => init(), [init])
 
   const themeButton = <ThemeToggle theme={theme} onToggle={toggle} />
   if (!ready) return <div className="loading">Laden…</div>
+  if (mode === 'cloud' && recovering) return <NewPassword themeButton={themeButton} />
   if (mode === 'cloud' && !user) return <Login themeButton={themeButton} />
+
+  // Account- en profielpagina's (alleen met account).
+  const page =
+    mode === 'cloud' && route.name === 'account' ? (
+      <AccountPage />
+    ) : mode === 'cloud' && route.name === 'people' ? (
+      <PeoplePage />
+    ) : mode === 'cloud' && route.name === 'profile' ? (
+      <ProfilePage username={route.username} />
+    ) : null
 
   return (
     <div className="app">
-      <TopBar trip={trip} themeButton={themeButton} />
-      <main>{trip ? <TripShell trip={trip} /> : <TripList />}</main>
+      <TopBar trip={page ? null : trip} themeButton={themeButton} />
+      <main>{page ?? (trip ? <TripShell trip={trip} /> : <TripList />)}</main>
     </div>
   )
 }
@@ -67,13 +80,21 @@ function ThemeToggle({ theme, onToggle }: { theme: Theme; onToggle: () => void }
 }
 
 function TopBar({ trip, themeButton }: { trip: Trip | null; themeButton: ReactNode }) {
-  const { select, save, mode, user, signOut, error, access } = useStore()
+  const { select, save, mode, user, error, access } = useStore()
+  const me = useMyProfile()
   const [sharing, setSharing] = useState(false)
   const until = trip ? daysBetween(todayIso(), trip.startDate) : 0
   const shared = trip && access[trip.id] && !access[trip.id].owner
   return (
     <header className="topbar">
-      <button className="brand" onClick={() => select(null)} title="Alle reizen">
+      <button
+        className="brand"
+        onClick={() => {
+          select(null)
+          navigate('')
+        }}
+        title="Alle reizen"
+      >
         <img className="logo" src="/mark-white.svg" alt="" />
         <span className="brand-name">
           <Wordmark />
@@ -107,9 +128,9 @@ function TopBar({ trip, themeButton }: { trip: Trip | null; themeButton: ReactNo
       )}
       {sharing && trip && <ShareModal trip={trip} onClose={() => setSharing(false)} />}
       {user && (
-        <button className="bar-btn" onClick={signOut} title={user.email}>
-          Uitloggen
-        </button>
+        <a className="bar-btn icon me-btn" href="#/account" title={me ? `${me.name} · Mijn account` : 'Mijn account'} aria-label="Mijn account">
+          <Avatar profile={me} size={30} fallback={user.email ?? '?'} />
+        </a>
       )}
       {themeButton}
     </header>

@@ -17,6 +17,7 @@ import {
 import { normalizeTrip } from './lib/migrate'
 import { removeMember } from './lib/sharing'
 import { clearCloudFiles } from './lib/files'
+import { getProfile } from './lib/profiles'
 import { defaultPacking } from './sample'
 import { addDays, todayIso } from './lib/dates'
 import { uid } from './lib/plan'
@@ -42,6 +43,9 @@ interface State {
   localTrips: Trip[]
   /** Geen verbinding: je werkt met de offline kopie. */
   offline: boolean
+  /** Je kwam binnen via 'wachtwoord vergeten' en moet een nieuw wachtwoord kiezen. */
+  recovering: boolean
+  setRecovering: (v: boolean) => void
 
   init: () => void
   select: (id: string | null) => void
@@ -119,6 +123,7 @@ export const useStore = create<State>((set, get) => {
       return
     }
     set({ user, ready: false })
+    getProfile(user.id).catch(() => undefined)
     const cache = loadCache(user.id)
     cache?.pending.forEach((id) => pending.add(id))
     try {
@@ -131,6 +136,8 @@ export const useStore = create<State>((set, get) => {
         access: { ...access, ...Object.fromEntries(unsent.map((t) => [t.id, cache?.access[t.id] ?? { owner: true }])) },
         ready: true,
         offline: false,
+    recovering: false,
+    setRecovering: (v) => set({ recovering: v }),
         localTrips: loadLocal(),
         error: undefined,
       })
@@ -192,6 +199,8 @@ export const useStore = create<State>((set, get) => {
     save: 'idle',
     localTrips: [],
     offline: false,
+    recovering: false,
+    setRecovering: (v) => set({ recovering: v }),
 
     init: () => {
       let remembered: string | null = null
@@ -219,6 +228,7 @@ export const useStore = create<State>((set, get) => {
           loadForUser({ id: session.user.id, email: session.user.email })
         }
         if (event === 'SIGNED_OUT') loadForUser(null)
+        if (event === 'PASSWORD_RECOVERY') set({ recovering: true })
       })
     },
 
@@ -257,7 +267,7 @@ export const useStore = create<State>((set, get) => {
     },
 
     addTrip: (trip) => {
-      set({ trips: [trip, ...get().trips], access: { ...get().access, [trip.id]: { owner: true } } })
+      set({ trips: [trip, ...get().trips], access: { ...get().access, [trip.id]: { owner: true, ownerId: get().user?.id, members: [] } } })
       persist(trip)
       get().select(trip.id)
       return trip.id
@@ -271,7 +281,7 @@ export const useStore = create<State>((set, get) => {
         try {
           const acc = get().access[id]
           // Een gedeelde reis verlaat je; alleen de eigenaar verwijdert hem echt.
-          if (acc && !acc.owner) await removeMember(id, (get().user?.email ?? '').toLowerCase())
+          if (acc && !acc.owner) await removeMember(id, get().user?.id ?? '')
           else await deleteRemote(id)
         } catch (e) {
           set({ save: 'error', error: (e as Error).message })

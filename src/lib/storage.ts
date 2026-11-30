@@ -1,6 +1,7 @@
 import type { Trip } from '../types'
 import { normalizeTrip } from './migrate'
 import { supabase } from './supabase'
+import { loadMemberships } from './sharing'
 
 const LOCAL_KEY = 'reisplanner.trips.v1'
 
@@ -29,24 +30,24 @@ export function clearLocal() {
   }
 }
 
-/** Wie een reis bezit; bij gedeelde reizen ben je medereiziger. */
+/** Wie een reis bezit en wie er meedoen (alleen met account). */
 export interface Access {
   owner: boolean
-  ownerEmail?: string
+  ownerId?: string
+  /** Account-id's van de medereizigers. */
+  members?: string[]
 }
 
 export async function loadRemote(userId: string): Promise<{ trips: Trip[]; access: Record<string, Access> }> {
   if (!supabase) return { trips: [], access: {} }
-  const query = (cols: string) => supabase!.from('trips').select(cols).order('updated_at', { ascending: false })
-  let { data, error } = await query('id, data, owner, owner_email')
-  // Database nog niet bijgewerkt met schema.sql: werkt verder zonder eigenaar-e-mail.
-  if (error?.code === '42703') ({ data, error } = await query('id, data, owner'))
+  const { data, error } = await supabase.from('trips').select('id, data, owner').order('updated_at', { ascending: false })
   if (error) throw error
+  const members = await loadMemberships().catch(() => ({}) as Record<string, string[]>)
+  const rows = (data ?? []) as unknown as { id: string; data: Trip; owner: string }[]
   const access: Record<string, Access> = {}
-  const rows = (data ?? []) as unknown as { id: string; data: Trip; owner: string; owner_email?: string }[]
   const trips = rows.map((r) => {
-    access[r.id as string] = { owner: r.owner === userId, ownerEmail: (r.owner_email as string) ?? undefined }
-    return normalizeTrip({ ...(r.data as Trip), id: r.id as string })
+    access[r.id] = { owner: r.owner === userId, ownerId: r.owner, members: members[r.id] ?? [] }
+    return normalizeTrip({ ...r.data, id: r.id })
   })
   return { trips, access }
 }

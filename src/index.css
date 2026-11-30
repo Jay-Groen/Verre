@@ -1628,6 +1628,137 @@ main {
   margin: 0.3rem 0 0 2.6rem;
 }
 
+/* Accounts & people */
+.avatar.img {
+  object-fit: cover;
+  background: var(--soft);
+}
+.me-btn {
+  padding: 0;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+}
+.me-btn .avatar {
+  border: 2px solid var(--bar-ink);
+}
+.login-title {
+  font-size: 1.2rem;
+  margin: 0;
+}
+.login-card .field span {
+  text-align: left;
+}
+.login-card .link {
+  justify-self: center;
+}
+.account-page,
+.people-page,
+.profile-page {
+  display: grid;
+  gap: 1rem;
+  max-width: 760px;
+}
+.account-page .section-head,
+.people-page .section-head {
+  margin-bottom: 0;
+}
+.account-card {
+  display: grid;
+  gap: 1rem;
+}
+.account-photo {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+.input-prefix {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  padding-left: 0.55rem;
+}
+.input-prefix span {
+  color: var(--muted);
+}
+.input-prefix input {
+  border: 0;
+  background: transparent;
+}
+.danger-zone {
+  border-color: color-mix(in srgb, var(--danger) 30%, var(--line));
+}
+.person-search {
+  display: grid;
+  gap: 0.5rem;
+}
+.person-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+.person-list li {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.35rem 0.5rem;
+  border-radius: 10px;
+  background: var(--soft);
+}
+.person {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  color: inherit;
+  text-decoration: none;
+}
+.person .grow {
+  display: grid;
+  min-width: 0;
+}
+.person .grow strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+a.person:hover strong {
+  text-decoration: underline;
+}
+.share-add-block {
+  display: grid;
+  gap: 0.5rem;
+}
+.profile-head {
+  display: flex;
+  gap: 1.2rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.profile-text {
+  flex: 1;
+  min-width: 200px;
+  display: grid;
+  gap: 0.3rem;
+}
+.profile-text h1,
+.profile-text p {
+  margin: 0;
+}
+.profile-bio {
+  white-space: pre-line;
+}
+.profile-trips {
+  margin: 0.4rem 0 0.8rem;
+  padding-left: 1.1rem;
+}
+
 /* Share */
 .share {
   display: grid;

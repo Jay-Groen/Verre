@@ -22,7 +22,8 @@ Verre is een web-app om een reis overzichtelijk te plannen: verzamel ideeën, zi
 - **Exporteren**: alles naar je agenda (.ics), of een printbare reisgids (ook als PDF).
 - **Dupliceren**: kopieer een reis als sjabloon naar nieuwe datums.
 - **Offline**: na één bezoek opent de gebouwde app ook zonder internet; je reizen staan als kopie op je apparaat, wijzigingen worden opgeslagen zodra je weer online bent, en bijlagen kun je vooraf op je apparaat zetten.
-- **Delen**: nodig medereizigers uit met hun e-mailadres; zij zien en bewerken dezelfde reis, en wijzigingen komen live binnen.
+- **Accounts**: inloggen met e-mail en wachtwoord (met "wachtwoord vergeten"). Elk account heeft een profiel met naam, @gebruikersnaam, profielfoto, thuisstad en een korte bio, en een eigen profielpagina.
+- **Mensen zoeken & delen**: zoek accounts op naam of @gebruikersnaam (of een volledig e-mailadres) en voeg ze toe aan je reis; medereizigers zien en bewerken dezelfde reis, en wijzigingen komen live binnen.
 - **Licht en donker**: volgt de instelling van je browser, met een knop rechtsboven om te wisselen.
 
 ## Starten
@@ -40,7 +41,7 @@ Zonder verdere instellingen draait de app **lokaal**: alles wordt in je browser 
 2. Open **SQL Editor**, plak de inhoud van `supabase/schema.sql` erin en klik op **Run**.
 3. Kopieer `.env.example` naar `.env.local` en vul `VITE_SUPABASE_URL` en `VITE_SUPABASE_ANON_KEY` in (te vinden onder **Project Settings → API**).
 4. Zet onder **Authentication → URL Configuration** je app-adres (bijv. `http://localhost:5173`) bij de redirect-URL's.
-5. Laat onder **Authentication → Sign In / Providers → Email** de optie **Confirm email** aan staan: delen werkt op e-mailadres, dus dat adres moet bevestigd zijn.
+5. Laat onder **Authentication → Sign In / Providers → Email** de optie **Confirm email** aan staan, zodat nieuwe accounts hun e-mailadres bevestigen. Voor betrouwbare mail (bevestiging en "wachtwoord vergeten") koppel je eigen SMTP, bijv. Brevo.
 6. Herstart `npm run dev`. De app vraagt nu om in te loggen (met een inloglink of wachtwoord) en slaat reizen op in je account. Reizen die je eerder lokaal maakte, kun je met één klik naar je account overzetten.
 
 ## Techniek

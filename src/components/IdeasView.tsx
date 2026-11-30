@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Idea, Trip } from '../types'
 import { IDEA_CATEGORIES } from '../types'
 import { useStore } from '../store'
@@ -9,14 +9,13 @@ import { IdeaForm } from './forms'
 import { ImportIdeasModal } from './ImportIdeasModal'
 import { Empty } from './ui'
 import { peopleOf } from '../lib/split'
+import { displayName, loadProfiles, useProfileCache } from '../lib/profiles'
 import { cityAt, findPlace, parseLink } from '../lib/linkparse'
 
-/** Naam om te tonen: bij een e-mailadres alleen het deel vóór de @. */
-const voterName = (v: string) => (v.includes('@') ? v.split('@')[0] : v)
 
 /** Wie stemt er op dit apparaat: met account je e-mailadres, anders een gekozen reiziger. */
 function useMe(trip: Trip) {
-  const email = useStore((s) => s.user?.email?.toLowerCase())
+  const accountId = useStore((s) => s.user?.id)
   const people = peopleOf(trip)
   const key = `verre.me.${trip.id}`
   const [picked, setPicked] = useState(() => {
@@ -26,7 +25,7 @@ function useMe(trip: Trip) {
       return undefined
     }
   })
-  const me = email ?? (picked && people.includes(picked) ? picked : people[0])
+  const me = accountId ?? (picked && people.includes(picked) ? picked : people[0])
   const pick = (p: string) => {
     setPicked(p)
     try {
@@ -35,7 +34,7 @@ function useMe(trip: Trip) {
       /* ignore */
     }
   }
-  return { me, pick, people, canPick: !email && people.length > 1 }
+  return { me, pick, people, canPick: !accountId && people.length > 1 }
 }
 
 type Filter = 'all' | 'open' | 'planned'
@@ -75,6 +74,10 @@ export function IdeasView({ trip }: { trip: Trip }) {
     }
   }
   const [importing, setImporting] = useState(false)
+  const voters = trip.ideas.flatMap((i) => i.votes ?? [])
+  useEffect(() => {
+    loadProfiles(voters)
+  }, [voters.join()]) // eslint-disable-line react-hooks/exhaustive-deps
   const { me, pick, people, canPick } = useMe(trip)
   const vote = (id: string) =>
     update((t) => {
@@ -327,6 +330,8 @@ function IdeaCard({
   onDrop: (dropped: boolean) => void
 }) {
   const dayNo = (date: string) => (days.find((d) => d.date === date)?.index ?? 0) + 1
+  const byId = useProfileCache((s) => s.byId)
+  const voterName = (v: string) => displayName(v, byId)
   return (
     <article className={'idea-card fit-' + fit.kind}>
       <div className="idea-head">

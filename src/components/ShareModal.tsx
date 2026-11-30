@@ -1,115 +1,94 @@
 import { useEffect, useState } from 'react'
 import type { Trip } from '../types'
 import { useStore } from '../store'
-import { addMember, isEmail, listMembers, removeMember, type Member } from '../lib/sharing'
+import { addMember, removeMember } from '../lib/sharing'
+import { loadProfiles, useProfileCache, type Profile } from '../lib/profiles'
+import { Avatar, PersonSearch, profileHref } from './People'
 import { Modal } from './ui'
 
 export function ShareModal({ trip, onClose }: { trip: Trip; onClose: () => void }) {
-  const { user, access, deleteTrip } = useStore()
+  const { user, access, deleteTrip, refresh } = useStore()
   const acc = access[trip.id]
   const isOwner = acc?.owner ?? true
-  const me = (user?.email ?? '').toLowerCase()
-  const [members, setMembers] = useState<Member[] | null>(null)
-  const [email, setEmail] = useState('')
+  const ownerId = acc?.ownerId ?? user?.id ?? ''
+  const members = acc?.members ?? []
+  const byId = useProfileCache((s) => s.byId)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
 
-  const load = () =>
-    listMembers(trip.id)
-      .then(setMembers)
-      .catch((e: Error) => {
-        setMembers([])
-        setError(e.message)
-      })
   useEffect(() => {
-    load()
-    // Alleen bij openen en bij een andere reis.
-  }, [trip.id]) // eslint-disable-line react-hooks/exhaustive-deps
+    loadProfiles([ownerId, ...members])
+  }, [ownerId, members.join()]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const invite = async () => {
-    const e = email.trim().toLowerCase()
-    if (!isEmail(e)) return setError('Vul een geldig e-mailadres in')
-    if (e === me) return setError('Dat ben jij zelf')
+  const run = async (fn: () => Promise<void>) => {
     setBusy(true)
     setError(undefined)
     try {
-      await addMember(trip.id, e)
-      setEmail('')
-      await load()
-    } catch (err) {
-      setError((err as Error).message)
-    } finally {
-      setBusy(false)
+      await fn()
+      await refresh()
+    } catch (e) {
+      setError((e as Error).message)
     }
+    setBusy(false)
   }
 
-  const remove = async (m: Member) => {
-    if (!confirm(`${m.email} uit deze reis halen?`)) return
-    try {
-      await removeMember(trip.id, m.email)
-      await load()
-    } catch (err) {
-      setError((err as Error).message)
-    }
+  const Row = ({ id, owner }: { id: string; owner?: boolean }) => {
+    const p: Profile | undefined = byId[id]
+    return (
+      <li>
+        <a className="person" href={p ? profileHref(p) : undefined} onClick={onClose}>
+          <Avatar profile={p} />
+          <span className="grow">
+            <strong>
+              {p?.name ?? 'Laden…'}
+              {id === user?.id && <small className="muted"> (jij)</small>}
+            </strong>
+            {p && <small className="muted">@{p.username}</small>}
+          </span>
+        </a>
+        {owner ? (
+          <span className="badge soft">eigenaar</span>
+        ) : (
+          isOwner && (
+            <button
+              className="icon-btn"
+              disabled={busy}
+              aria-label={`${p?.name ?? 'Deze persoon'} uit de reis halen`}
+              onClick={() => confirm(`${p?.name ?? 'Deze persoon'} uit deze reis halen?`) && run(() => removeMember(trip.id, id))}
+            >
+              ✕
+            </button>
+          )
+        )}
+      </li>
+    )
   }
 
   return (
     <Modal title="Reis delen" onClose={onClose}>
       <div className="share">
         <p className="muted">
-          Medereizigers zien en bewerken dezelfde reis: planning, ideeën, route, boekingen en budget. Wijzigingen
-          verschijnen bij de ander vanzelf.
+          Medereizigers zien en bewerken dezelfde reis: planning, ideeën, route, boekingen en budget. Wijzigingen verschijnen
+          bij de ander vanzelf.
         </p>
 
-        <ul className="members">
-          <li>
-            <span className="avatar owner" aria-hidden>
-              {(isOwner ? me : acc?.ownerEmail ?? '?').charAt(0).toUpperCase()}
-            </span>
-            <span className="grow">
-              {isOwner ? me : acc?.ownerEmail ?? 'Eigenaar'}
-              {isOwner && <small className="muted"> (jij)</small>}
-            </span>
-            <span className="badge soft">eigenaar</span>
-          </li>
-          {members === null && <li className="muted">Laden…</li>}
-          {members?.map((m) => (
-            <li key={m.email}>
-              <span className="avatar" aria-hidden>
-                {m.email.charAt(0).toUpperCase()}
-              </span>
-              <span className="grow">
-                {m.email}
-                {m.email === me && <small className="muted"> (jij)</small>}
-              </span>
-              {isOwner && (
-                <button className="icon-btn" aria-label={`${m.email} verwijderen`} onClick={() => remove(m)}>
-                  ✕
-                </button>
-              )}
-            </li>
+        <ul className="members person-list">
+          <Row id={ownerId} owner />
+          {members.map((id) => (
+            <Row key={id} id={id} />
           ))}
         </ul>
 
         {isOwner ? (
-          <form
-            className="share-add"
-            onSubmit={(e) => {
-              e.preventDefault()
-              invite()
-            }}
-          >
-            <input
-              type="email"
-              autoFocus
-              value={email}
-              placeholder="E-mailadres van je medereiziger"
-              onChange={(e) => setEmail(e.target.value)}
+          <div className="share-add-block">
+            <strong>Iemand toevoegen</strong>
+            <PersonSearch
+              exclude={[ownerId, ...members]}
+              pickLabel="Toevoegen"
+              onPick={(p) => run(() => addMember(trip.id, p.id))}
             />
-            <button className="btn primary" disabled={busy || !email.trim()}>
-              {busy ? 'Bezig…' : 'Uitnodigen'}
-            </button>
-          </form>
+            <small className="muted">Zoek op naam of @gebruikersnaam. Op e-mailadres zoeken kan ook, maar alleen met het volledige adres.</small>
+          </div>
         ) : (
           <button
             className="btn danger ghost"
@@ -123,12 +102,6 @@ export function ShareModal({ trip, onClose }: { trip: Trip; onClose: () => void 
           </button>
         )}
         {error && <p className="warn-text">{error}</p>}
-        {isOwner && (
-          <p className="muted small-print">
-            Er gaat geen mail uit: laat je medereiziger inloggen in Verre met precies dit e-mailadres, dan verschijnt de reis
-            vanzelf in de lijst.
-          </p>
-        )}
       </div>
     </Modal>
   )
