@@ -76,6 +76,18 @@ create index if not exists trips_owner_idx on public.trips (owner, updated_at de
 
 -- ============ Delen: medereizigers per reis (op account) ============
 
+-- De oude versie deelde op e-mailadres; die tabel ruimen we op als hij er nog staat.
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'trip_members' and column_name = 'email'
+  ) then
+    drop table public.trip_members cascade;
+  end if;
+end $$;
+drop function if exists public.my_email() cascade;
+
 create table if not exists public.trip_members (
   trip_id uuid not null references public.trips (id) on delete cascade,
   user_id uuid not null references auth.users (id) on delete cascade,
