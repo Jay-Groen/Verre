@@ -1519,6 +1519,11 @@ main {
   font-style: italic;
 }
 
+.idea-city {
+  font-weight: 600;
+  color: var(--indigo);
+}
+
 /* Votes */
 .vote {
   border: 1px solid var(--line);

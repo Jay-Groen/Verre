@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { Idea, Trip } from '../types'
+import { IDEA_CATEGORIES } from '../types'
 import { useStore } from '../store'
 import { buildDays, dayCity, fitIdea, fmtHours, fmtMoney, norm, sortStops, type DayInfo, type Fit } from '../lib/plan'
 import { fmtDay } from '../lib/dates'
@@ -38,6 +39,9 @@ function useMe(trip: Trip) {
 }
 
 type Filter = 'all' | 'open' | 'planned'
+type SortBy = 'place' | 'rating' | 'type'
+const SORT_KEY = 'verre.ideas.sort'
+const RATING_LABEL: Record<Idea['priority'], string> = { 1: '★★★ Must-do', 2: '★★ Graag', 3: '★ Als er tijd is' }
 
 interface Group {
   key: string
@@ -54,6 +58,22 @@ export function IdeasView({ trip }: { trip: Trip }) {
   const [editing, setEditing] = useState<{ idea: Idea; isNew: boolean } | null>(null)
   const [filter, setFilter] = useState<Filter>('open')
   const [byVotes, setByVotes] = useState(false)
+  const [sortBy, setSortByState] = useState<SortBy>(() => {
+    try {
+      const v = localStorage.getItem(SORT_KEY)
+      return v === 'rating' || v === 'type' ? v : 'place'
+    } catch {
+      return 'place'
+    }
+  })
+  const setSortBy = (v: SortBy) => {
+    setSortByState(v)
+    try {
+      localStorage.setItem(SORT_KEY, v)
+    } catch {
+      /* ignore */
+    }
+  }
   const [importing, setImporting] = useState(false)
   const { me, pick, people, canPick } = useMe(trip)
   const vote = (id: string) =>
@@ -80,17 +100,30 @@ export function IdeasView({ trip }: { trip: Trip }) {
     .sort(
       (a, b) =>
         (byVotes ? (b.idea.votes?.length ?? 0) - (a.idea.votes?.length ?? 0) : 0) ||
+        // Bij groeperen op rating staat binnen een groep de stad voorop.
+        (sortBy === 'rating' ? Number(!a.idea.city) - Number(!b.idea.city) || (a.idea.city ?? '').localeCompare(b.idea.city ?? '') : 0) ||
         a.idea.priority - b.idea.priority ||
         a.idea.title.localeCompare(b.idea.title),
     )
 
-  // Groepeer per stad in de volgorde van de route.
+  // Groepeer per stad in de volgorde van de route, per rating of per soort.
   const groups: Group[] = []
+  if (sortBy === 'rating')
+    for (const p of [1, 2, 3] as const) {
+      const ideas = shown.filter((x) => x.idea.priority === p)
+      groups.push({ key: 'p' + p, title: RATING_LABEL[p], sub: `${ideas.length} ${ideas.length === 1 ? 'idee' : 'ideeën'}`, days, ideas, onRoute: false })
+    }
+  if (sortBy === 'type')
+    for (const c of IDEA_CATEGORIES) {
+      const ideas = shown.filter((x) => x.idea.category === c)
+      const h = ideas.reduce((n, x) => n + x.idea.durationH, 0)
+      groups.push({ key: 'c' + c, title: c, sub: `${ideas.length} ${ideas.length === 1 ? 'idee' : 'ideeën'} · ${fmtHours(h)}`, days, ideas, onRoute: false })
+    }
   // Steden op je route, en daarna de bestemmingen van je dagtrips.
   const routeCities: string[] = []
   for (const c of [...sortStops(trip.stops).map((s) => s.city), ...[...trip.dayTrips].sort((a, b) => a.date.localeCompare(b.date)).map((d) => d.city)])
     if (!routeCities.some((x) => norm(x) === norm(c))) routeCities.push(c)
-  for (const city of routeCities) {
+  for (const city of sortBy === 'place' ? routeCities : []) {
     const cityDays = days.filter((d) => norm(dayCity(d)) === norm(city))
     const isDayTrip = !trip.stops.some((s) => norm(s.city) === norm(city))
     const free = cityDays.reduce((n, d) => n + Math.max(0, d.capacityH - d.loadH), 0)
@@ -107,10 +140,10 @@ export function IdeasView({ trip }: { trip: Trip }) {
       onRoute: true,
     })
   }
-  const off = shown.filter((x) => x.fit.kind === 'offroute' || (x.fit.kind === 'dropped' && x.idea.city && !routeCities.some((c) => norm(c) === norm(x.idea.city))))
+  const off = sortBy !== 'place' ? [] : shown.filter((x) => x.fit.kind === 'offroute' || (x.fit.kind === 'dropped' && x.idea.city && !routeCities.some((c) => norm(c) === norm(x.idea.city))))
   if (off.length)
     groups.push({ key: '__off', title: 'Niet op je route', sub: 'Voeg de plek toe aan je route, of plan het als dagtrip vanuit een stad in de buurt.', days, ideas: off, onRoute: false })
-  const nocity = shown.filter((x) => !norm(x.idea.city))
+  const nocity = sortBy !== 'place' ? [] : shown.filter((x) => !norm(x.idea.city))
   if (nocity.length) groups.push({ key: '__none', title: 'Overal mogelijk', sub: 'Ideeën zonder vaste stad.', days, ideas: nocity, onRoute: false })
 
   const plan = (id: string, date: string) => update((t) => planIdea(t, id, date))
@@ -135,6 +168,14 @@ export function IdeasView({ trip }: { trip: Trip }) {
               </select>
             </label>
           )}
+          <label className="me-pick">
+            <small className="muted">Sorteren op</small>
+            <select value={sortBy} onChange={(e) => setSortBy(e.target.value as SortBy)} aria-label="Sorteren op">
+              <option value="place">Plaats</option>
+              <option value="rating">Rating</option>
+              <option value="type">Soort</option>
+            </select>
+          </label>
           <button
             className={'btn small ghost' + (byVotes ? ' on' : '')}
             onClick={() => setByVotes(!byVotes)}
@@ -191,6 +232,7 @@ export function IdeasView({ trip }: { trip: Trip }) {
                   days={days}
                   onEdit={() => setEditing({ idea, isNew: false })}
                   me={me}
+                  showCity={sortBy !== 'place'}
                   onVote={() => vote(idea.id)}
                   onPlan={(date) => plan(idea.id, date)}
                   onPlanDayTrip={(date) =>
@@ -270,7 +312,9 @@ function IdeaCard({
   me,
   onVote,
   onPlanDayTrip,
+  showCity,
 }: {
+  showCity?: boolean
   onPlanDayTrip: (date: string) => void
   idea: Idea
   fit: Fit
@@ -308,6 +352,7 @@ function IdeaCard({
         </div>
       ) : null}
       <div className="idea-meta">
+        {showCity && <span className="idea-city">{idea.city ?? 'Overal'}</span>}
         <span>{idea.category}</span>
         <span>{fmtHours(idea.durationH)}</span>
         {idea.cost ? <span>{fmtMoney(idea.cost, idea.currency)}</span> : null}
