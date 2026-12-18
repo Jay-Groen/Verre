@@ -47,7 +47,7 @@ const STOPS = [
   { naam: 'Porto', sub: '3 nachten', foto: 'porto', alt: 'Gekleurde huizen aan de rivier in Porto' },
   { naam: 'Coimbra', sub: '1 nacht', foto: 'coimbra', alt: 'De universiteit boven de stad Coimbra' },
   { naam: 'Lissabon', sub: '5 nachten', foto: 'lissabon', alt: 'Gele tram in een straat in Lissabon' },
-  { naam: 'Lagos', sub: '5 nachten', foto: 'lagos', alt: 'Rotsen in helder water aan de kust van de Algarve' },
+  { naam: 'Albufeira', sub: '5 nachten', foto: 'albufeira', alt: 'Rotsen in helder water bij Praia de São Rafael, Albufeira' },
 ]
 const VANDAAG: [number, number, string][] = [
   [9, 11, 'Pastéis de Belém'],
@@ -340,7 +340,7 @@ export function Landing({ themeButton }: { themeButton: ReactNode }) {
           <div className="lp-card lp-votes">
             <strong className="lp-card-title">Waar hebben jullie zin in?</strong>
             {[
-              { t: 'Surfles in Lagos', foto: 'surf', alt: 'Surfplank op het strand bij zonsondergang', mensen: [['S', '#3d5a98'], ['N', '#257350'], ['L', '#8a5bb0']], vanaf: 1 },
+              { t: 'Surfles in Albufeira', foto: 'surf', alt: 'Surfplank op het strand bij zonsondergang', mensen: [['S', '#3d5a98'], ['N', '#257350'], ['L', '#8a5bb0']], vanaf: 1 },
               { t: 'Fado-avond in Alfama', foto: 'alfama', alt: 'Verlichte tram in een donkere straat in Lissabon', mensen: [['S', '#3d5a98'], ['N', '#257350']], vanaf: 2 },
             ].map((v) => {
               const n = Math.max(0, Math.min(v.mensen.length, f - v.vanaf + 1))
@@ -387,7 +387,7 @@ export function Landing({ themeButton }: { themeButton: ReactNode }) {
       </section>
 
       <section className="lp-final">
-        <img className="lp-zoom" src="/home/slot.jpg" alt="Een groep reizigers loopt bij zonsondergang langs zee" loading="lazy" />
+        <img className="lp-zoom" src="/home/slot.jpg" alt="Een groep reizigers bij een lage zon langs zee" loading="lazy" />
         <div className="lp-final-veil" aria-hidden />
         <div className="lp-final-inner lp-scroll-in">
           <div>
