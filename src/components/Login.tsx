@@ -16,8 +16,8 @@ function nl(msg: string) {
   return msg
 }
 
-export function Login({ themeButton }: { themeButton: ReactNode }) {
-  const [mode, setMode] = useState<Mode>('login')
+export function Login({ themeButton, start = 'login' }: { themeButton: ReactNode; start?: 'login' | 'signup' }) {
+  const [mode, setMode] = useState<Mode>(start)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -28,6 +28,8 @@ export function Login({ themeButton }: { themeButton: ReactNode }) {
   const go = (m: Mode) => {
     setMode(m)
     setMsg(null)
+    // Adres bijwerken zonder te herladen, zodat terug en verversen kloppen.
+    if (m !== 'forgot') history.replaceState(null, '', m === 'signup' ? '#/aanmelden' : '#/inloggen')
   }
 
   const submit = async (e: React.FormEvent) => {
@@ -67,17 +69,17 @@ export function Login({ themeButton }: { themeButton: ReactNode }) {
     <div className="login">
       <div className="login-corner">{themeButton}</div>
       <div className="login-card">
-        <div className="brand big">
+        <a href="#/" className="brand big" aria-label="Verre, terug naar de homepage">
           <img className="logo" src="/favicon.svg" alt="" />
           <Wordmark />
-        </div>
+        </a>
         <p className="muted">Plan je reis overzichtelijk: ideeën, dagen, verblijven, kaart en budget op één plek.</p>
         {mode !== 'forgot' ? (
-          <div className="seg">
-            <button className={mode === 'login' ? 'on' : ''} onClick={() => go('login')}>
+          <div className={'seg slide' + (mode === 'signup' ? ' rechts' : '')}>
+            <button className={mode === 'login' ? 'on' : ''} aria-pressed={mode === 'login'} onClick={() => go('login')}>
               Inloggen
             </button>
-            <button className={mode === 'signup' ? 'on' : ''} onClick={() => go('signup')}>
+            <button className={mode === 'signup' ? 'on' : ''} aria-pressed={mode === 'signup'} onClick={() => go('signup')}>
               Account maken
             </button>
           </div>
@@ -85,12 +87,22 @@ export function Login({ themeButton }: { themeButton: ReactNode }) {
           <h2 className="login-title">Wachtwoord vergeten</h2>
         )}
         <form onSubmit={submit} className="stack">
-          {mode === 'signup' && (
-            <label className="field">
-              <span>Naam</span>
-              <input required maxLength={60} autoComplete="name" placeholder="Hoe mogen anderen je zien?" value={name} onChange={(e) => setName(e.target.value)} />
-            </label>
-          )}
+          <div className={'unfold' + (mode === 'signup' ? ' open' : '')}>
+            <div>
+              <label className="field">
+                <span>Naam</span>
+                <input
+                  required={mode === 'signup'}
+                  tabIndex={mode === 'signup' ? 0 : -1}
+                  maxLength={60}
+                  autoComplete="name"
+                  placeholder="Hoe mogen anderen je zien?"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </label>
+            </div>
+          </div>
           <label className="field">
             <span>E-mailadres</span>
             <input type="email" required autoComplete="email" placeholder="jij@voorbeeld.nl" value={email} onChange={(e) => setEmail(e.target.value)} />

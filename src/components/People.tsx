@@ -19,11 +19,13 @@ import { Empty, Field } from './ui'
 
 // ---- Eenvoudige navigatie via het #-deel van het adres ----
 
-export type Route = { name: 'home' } | { name: 'account' } | { name: 'people' } | { name: 'profile'; username: string }
+export type Route = { name: 'home' } | { name: 'login' } | { name: 'signup' } | { name: 'account' } | { name: 'people' } | { name: 'profile'; username: string }
 
 function parse(hash: string): Route {
   const h = hash.replace(/^#\/?/, '')
   if (h === 'account') return { name: 'account' }
+  if (h === 'inloggen') return { name: 'login' }
+  if (h === 'aanmelden') return { name: 'signup' }
   if (h === 'mensen') return { name: 'people' }
   const m = h.match(/^u\/([a-z0-9_.]+)$/i)
   if (m) return { name: 'profile', username: m[1].toLowerCase() }

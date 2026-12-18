@@ -11,6 +11,8 @@ import { Empty } from './ui'
 import { peopleOf } from '../lib/split'
 import { displayName, loadProfiles, useProfileCache } from '../lib/profiles'
 import { cityAt, findPlace, parseLink } from '../lib/linkparse'
+import { IdeaMap } from './IdeaMap'
+import { stationName, type Station } from '../lib/neighbourhoods'
 
 
 /** Wie stemt er op dit apparaat: met account je e-mailadres, anders een gekozen reiziger. */
@@ -74,6 +76,8 @@ export function IdeasView({ trip }: { trip: Trip }) {
     }
   }
   const [importing, setImporting] = useState(false)
+  const [mapCity, setMapCity] = useState<string | null>(null)
+  const [station, setStation] = useState<Station | null>(null)
   const voters = trip.ideas.flatMap((i) => i.votes ?? [])
   useEffect(() => {
     loadProfiles(voters)
@@ -126,6 +130,13 @@ export function IdeasView({ trip }: { trip: Trip }) {
   const routeCities: string[] = []
   for (const c of [...sortStops(trip.stops).map((s) => s.city), ...[...trip.dayTrips].sort((a, b) => a.date.localeCompare(b.date)).map((d) => d.city)])
     if (!routeCities.some((x) => norm(x) === norm(c))) routeCities.push(c)
+  // Kaart: steden met minstens één idee met een plek. Afgevallen ideeën tellen niet mee.
+  const mapCities = routeCities.filter((c) => trip.ideas.some((i) => !i.dropped && norm(i.city) === norm(c) && i.place?.lat != null))
+  const activeCity = mapCities.find((c) => norm(c) === norm(mapCity ?? '')) ?? mapCities[0]
+  const mapIdeas = useMemo(
+    () => trip.ideas.filter((i) => !i.dropped && activeCity && norm(i.city) === norm(activeCity)),
+    [trip.ideas, activeCity],
+  )
   for (const city of sortBy === 'place' ? routeCities : []) {
     const cityDays = days.filter((d) => norm(dayCity(d)) === norm(city))
     const isDayTrip = !trip.stops.some((s) => norm(s.city) === norm(city))
@@ -148,6 +159,12 @@ export function IdeasView({ trip }: { trip: Trip }) {
     groups.push({ key: '__off', title: 'Niet op je route', sub: 'Voeg de plek toe aan je route, of plan het als dagtrip vanuit een stad in de buurt.', days, ideas: off, onRoute: false })
   const nocity = sortBy !== 'place' ? [] : shown.filter((x) => !norm(x.idea.city))
   if (nocity.length) groups.push({ key: '__none', title: 'Overal mogelijk', sub: 'Ideeën zonder vaste stad.', days, ideas: nocity, onRoute: false })
+
+  // Een gekozen buurt filtert de lijst tot de ideeën in die buurt.
+  const inStation = station && sortBy === 'place' ? new Set(station.ideas.map((i) => i.id)) : null
+  const visibleGroups = inStation
+    ? [{ ...groups.find((g) => norm(g.key) === norm(activeCity))!, ideas: shown.filter((x) => inStation.has(x.idea.id)) }].filter((g) => g.key)
+    : groups
 
   const plan = (id: string, date: string) => update((t) => planIdea(t, id, date))
 
@@ -207,13 +224,49 @@ export function IdeasView({ trip }: { trip: Trip }) {
         onReady={(idea) => setEditing({ idea, isNew: true })}
       />
 
+      {sortBy === 'place' && mapCities.length > 0 && (
+        <>
+          {mapCities.length > 1 && (
+            <div className="city-picks" role="group" aria-label="Kies een stad voor de kaart">
+              {mapCities.map((c) => (
+                <button
+                  key={c}
+                  className={'city-pick' + (c === activeCity ? ' on' : '')}
+                  aria-pressed={c === activeCity}
+                  onClick={() => {
+                    setMapCity(c)
+                    setStation(null)
+                  }}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+          )}
+          <IdeaMap key={activeCity} ideas={mapIdeas} selected={station} onSelect={setStation} />
+          {station && (
+            <div className="station-head">
+              <div>
+                <h3>{stationName(station)}</h3>
+                <small className="muted">
+                  {station.ideas.length} {station.ideas.length === 1 ? 'idee' : 'ideeën'} in deze buurt in {activeCity}
+                </small>
+              </div>
+              <button className="btn small ghost" onClick={() => setStation(null)}>
+                Toon heel {activeCity}
+              </button>
+            </div>
+          )}
+        </>
+      )}
+
       {trip.ideas.length === 0 && (
         <Empty title="Nog geen ideeën">
           Verzamel hier alles wat je tegenkomt — van blogs, vrienden of TikTok — en zie direct waar het in je planning past.
         </Empty>
       )}
 
-      {groups
+      {visibleGroups
         .filter((g) => g.ideas.length > 0)
         .map((g) => (
           <section key={g.key} className="idea-group">

@@ -3,6 +3,7 @@ import { useTheme, type Theme } from './lib/theme'
 import { Wordmark } from './components/ui'
 import { useStore, useTrip } from './store'
 import { Login, NewPassword } from './components/Login'
+import { Landing } from './landing/Landing'
 import { AccountPage, Avatar, PeoplePage, ProfilePage, navigate, useMyProfile, useRoute } from './components/People'
 import { TripList } from './components/TripList'
 import { DaysView } from './components/DaysView'
@@ -40,7 +41,13 @@ export default function App() {
   const themeButton = <ThemeToggle theme={theme} onToggle={toggle} />
   if (!ready) return <div className="loading">Laden…</div>
   if (mode === 'cloud' && recovering) return <NewPassword themeButton={themeButton} />
-  if (mode === 'cloud' && !user) return <Login themeButton={themeButton} />
+  // Niet ingelogd: eerst de homepage, inloggen en aanmelden op een eigen adres.
+  if (mode === 'cloud' && !user)
+    return route.name === 'login' || route.name === 'signup' ? (
+      <Login key={route.name} themeButton={themeButton} start={route.name} />
+    ) : (
+      <Landing themeButton={themeButton} />
+    )
 
   // Account- en profielpagina's (alleen met account).
   const page =
