@@ -3,7 +3,8 @@ import { loadProfiles, useProfileCache } from '../lib/profiles'
 import { useStore } from '../store'
 import { sampleJapanTrip } from '../sample'
 import { daysBetween, fmtDay, todayIso } from '../lib/dates'
-import { Field, Modal, PhotoIcon } from './ui'
+import { Field, Modal, PencilIcon, PhotoIcon } from './ui'
+import { RenameTrip } from './RenameTrip'
 import { CurrencyFields } from './CurrencyFields'
 import { addDays } from '../lib/dates'
 import { duplicateTrip } from '../lib/actions'
@@ -24,6 +25,8 @@ export function TripList() {
   }, [access])
   const [covering, setCovering] = useState<string | null>(null)
   const coverTrip = trips.find((t) => t.id === covering)
+  const [renaming, setRenaming] = useState<string | null>(null)
+  const renameTrip = trips.find((t) => t.id === renaming)
   const [copying, setCopying] = useState<{ trip: Trip; name: string; start: string } | null>(null)
 
   return (
@@ -75,7 +78,20 @@ export function TripList() {
                     {!t.cover && 'Foto toevoegen'}
                   </button>
                 </div>
-                <h3>{t.name}</h3>
+                <div className="trip-name">
+                  <h3>{t.name}</h3>
+                  <button
+                    className="icon-btn"
+                    aria-label={`Naam van ${t.name} wijzigen`}
+                    title="Naam wijzigen"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setRenaming(t.id)
+                    }}
+                  >
+                    <PencilIcon />
+                  </button>
+                </div>
                 {guest && <span className="badge soft shared-badge">👥 van {byId[access[t.id].ownerId ?? '']?.name ?? 'een medereiziger'}</span>}
                 <p>
                   {fmtDay(t.startDate)} – {fmtDay(t.endDate)} · {nights + 1} dagen
@@ -121,6 +137,8 @@ export function TripList() {
       )}
 
       {coverTrip && <CoverModal trip={coverTrip} onClose={() => setCovering(null)} />}
+
+      {renameTrip && <RenameTrip trip={renameTrip} onClose={() => setRenaming(null)} />}
 
       {copying && (
         <Modal

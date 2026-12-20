@@ -2888,3 +2888,60 @@ body,
   padding: 0;
   accent-color: var(--accent);
 }
+
+/* ============ Naam van een reis wijzigen ============ */
+.trip-name {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+.trip-name h3 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.trip-name .icon-btn {
+  flex: none;
+  min-width: 36px;
+  min-height: 36px;
+  margin: -0.4rem -0.4rem -0.4rem 0;
+  display: grid;
+  place-items: center;
+}
+button.trip-title {
+  border-width: 0 0 0 1px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  padding-block: 0;
+}
+.trip-title-name {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+.trip-title-name svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  opacity: 0.75;
+}
+button.trip-title:hover svg {
+  opacity: 1;
+}
+[data-hero] .trip-title {
+  visibility: hidden;
+}
+@media (max-width: 720px) {
+  .trip-hero .cover-btn {
+    position: absolute;
+    top: 0.7rem;
+    right: 1rem;
+  }
+  .trip-hero .cover-btn:nth-last-child(2) {
+    right: calc(1rem + 52px);
+  }
+}

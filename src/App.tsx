@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useTheme, type Theme } from './lib/theme'
-import { Wordmark } from './components/ui'
+import { PencilIcon, Wordmark } from './components/ui'
+import { RenameTrip } from './components/RenameTrip'
 import { useStore, useTrip } from './store'
 import { Login, NewPassword } from './components/Login'
 import { Landing } from './landing/Landing'
@@ -92,6 +93,7 @@ function TopBar({ trip, themeButton }: { trip: Trip | null; themeButton: ReactNo
   const { select, save, mode, user, error, access } = useStore()
   const me = useMyProfile()
   const [sharing, setSharing] = useState(false)
+  const [renaming, setRenaming] = useState(false)
   const until = trip ? daysBetween(todayIso(), trip.startDate) : 0
   const shared = trip && access[trip.id] && !access[trip.id].owner
   return (
@@ -110,14 +112,18 @@ function TopBar({ trip, themeButton }: { trip: Trip | null; themeButton: ReactNo
         </span>
       </button>
       {trip && (
-        <div className="trip-title">
-          <strong>{trip.name}</strong>
+        <button className="trip-title" onClick={() => setRenaming(true)} title="Naam wijzigen">
+          <span className="trip-title-name">
+            <strong>{trip.name}</strong>
+            <PencilIcon />
+          </span>
           <small className="muted">
             {fmtDay(trip.startDate)} – {fmtDay(trip.endDate)}
             {until > 0 ? ` · nog ${until} dagen` : ''}
           </small>
-        </div>
+        </button>
       )}
+      {renaming && trip && <RenameTrip trip={trip} onClose={() => setRenaming(false)} />}
       <span className="spacer" />
       <span className={'save-state ' + save} title={error}>
         {mode === 'local'

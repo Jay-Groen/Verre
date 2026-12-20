@@ -3,7 +3,8 @@ import type { Cover, Trip } from '../types'
 import { prepareCover, removeCover, saveCover, useCover } from '../lib/cover'
 import { daysBetween, fmtDay, todayIso } from '../lib/dates'
 import { sortStops } from '../lib/plan'
-import { Modal, PhotoIcon } from './ui'
+import { Modal, PencilIcon, PhotoIcon } from './ui'
+import { RenameTrip } from './RenameTrip'
 
 /** Omslagfoto die het vak vult. Zolang hij laadt (of als dat mislukt) zie je de kleur eronder. */
 export function CoverPhoto({ cover }: { cover: Cover }) {
@@ -15,6 +16,7 @@ export function CoverPhoto({ cover }: { cover: Cover }) {
 export function TripHero({ trip, cover }: { trip: Trip; cover: Cover }) {
   const img = useCover(cover)
   const [editing, setEditing] = useState(false)
+  const [renaming, setRenaming] = useState(false)
   const title = useRef<HTMLHeadingElement>(null)
   // De naam in de balk is dubbel zolang de grote titel in beeld is.
   useEffect(() => {
@@ -44,12 +46,16 @@ export function TripHero({ trip, cover }: { trip: Trip; cover: Cover }) {
             </p>
             {cities.length > 0 && <p className="trip-hero-route">{cities.join(' → ')}</p>}
           </div>
+          <button className="cover-btn" onClick={() => setRenaming(true)} aria-label="Naam van deze reis wijzigen" title="Naam wijzigen">
+            <PencilIcon />
+          </button>
           <button className="cover-btn" onClick={() => setEditing(true)} aria-label="Foto van deze reis wijzigen" title="Foto wijzigen">
             <PhotoIcon />
           </button>
         </div>
       </section>
       {editing && <CoverModal trip={trip} onClose={() => setEditing(false)} />}
+      {renaming && <RenameTrip trip={trip} onClose={() => setRenaming(false)} />}
     </>
   )
 }
