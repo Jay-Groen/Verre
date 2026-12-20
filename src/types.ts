@@ -12,6 +12,12 @@ export interface Attachment {
   where: 'cloud' | 'local'
 }
 
+/** Omslagfoto van een reis: een bijlage met de hoogte van de uitsnede. */
+export interface Cover extends Attachment {
+  /** Welk deel je ziet als de foto wordt bijgesneden: 0 = bovenkant, 100 = onderkant. */
+  y: number
+}
+
 /** Boekingsgegevens, gedeeld door verblijven, vervoer en activiteiten. */
 export interface Booking {
   /** Bevestigingsnummer of reserveringscode. */
@@ -203,5 +209,6 @@ export interface Trip {
   ideas: Idea[]
   expenses: Expense[]
   packing: PackItem[]
+  cover?: Cover
   updatedAt: string
 }

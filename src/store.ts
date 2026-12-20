@@ -16,7 +16,7 @@ import {
 } from './lib/storage'
 import { normalizeTrip } from './lib/migrate'
 import { removeMember } from './lib/sharing'
-import { clearCloudFiles } from './lib/files'
+import { clearCloudFiles, removeFiles } from './lib/files'
 import { getProfile } from './lib/profiles'
 import { defaultPacking } from './sample'
 import { addDays, todayIso } from './lib/dates'
@@ -53,6 +53,8 @@ interface State {
   addTrip: (t: Trip) => string
   deleteTrip: (id: string) => Promise<void>
   update: (fn: (t: Trip) => void) => void
+  /** Als update, maar voor een willekeurige reis. */
+  updateTrip: (id: string, fn: (t: Trip) => void) => void
   importLocal: () => Promise<void>
   signOut: () => Promise<void>
   /** Haalt wijzigingen van medereizigers op. */
@@ -274,15 +276,22 @@ export const useStore = create<State>((set, get) => {
     },
 
     deleteTrip: async (id) => {
+      const cover = get().trips.find((t) => t.id === id)?.cover
       set({ trips: get().trips.filter((t) => t.id !== id) })
       if (get().currentId === id) get().select(null)
-      if (get().mode === 'local') saveLocal(get().trips)
-      else {
+      if (get().mode === 'local') {
+        saveLocal(get().trips)
+        if (cover) removeFiles([cover])
+      } else {
         try {
           const acc = get().access[id]
           // Een gedeelde reis verlaat je; alleen de eigenaar verwijdert hem echt.
           if (acc && !acc.owner) await removeMember(id, get().user?.id ?? '')
-          else await deleteRemote(id)
+          else {
+            // Eerst de foto: zonder reis heb je geen toegang meer tot de map.
+            if (cover) await removeFiles([cover])
+            await deleteRemote(id)
+          }
         } catch (e) {
           set({ save: 'error', error: (e as Error).message })
         }
@@ -290,8 +299,13 @@ export const useStore = create<State>((set, get) => {
     },
 
     update: (fn) => {
-      const { currentId, trips } = get()
-      const cur = trips.find((t) => t.id === currentId)
+      const id = get().currentId
+      if (id) get().updateTrip(id, fn)
+    },
+
+    updateTrip: (id, fn) => {
+      const { trips } = get()
+      const cur = trips.find((t) => t.id === id)
       if (!cur) return
       const next = structuredClone(cur)
       fn(next)

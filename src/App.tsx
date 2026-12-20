@@ -6,6 +6,7 @@ import { Login, NewPassword } from './components/Login'
 import { Landing } from './landing/Landing'
 import { AccountPage, Avatar, PeoplePage, ProfilePage, navigate, useMyProfile, useRoute } from './components/People'
 import { TripList } from './components/TripList'
+import { TripHero } from './components/Cover'
 import { DaysView } from './components/DaysView'
 import { IdeasView } from './components/IdeasView'
 import { RouteView } from './components/RouteView'
@@ -62,6 +63,7 @@ export default function App() {
   return (
     <div className="app">
       <TopBar trip={page ? null : trip} themeButton={themeButton} />
+      {!page && trip?.cover && <TripHero key={trip.id} trip={trip} cover={trip.cover} />}
       <main>{page ?? (trip ? <TripShell trip={trip} /> : <TripList />)}</main>
     </div>
   )

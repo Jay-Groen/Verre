@@ -47,25 +47,23 @@ export async function saveFile(tripId: string, file: File): Promise<Attachment> 
   return { ...base, path: id, where: 'local' }
 }
 
+/** Inhoud van een bijlage: eerst van dit apparaat, anders uit je account. */
+export async function loadFile(att: Attachment): Promise<Blob> {
+  if (att.where === 'cloud') {
+    const cached = await idb<Blob | undefined>('readonly', (s) => s.get(CLOUD + att.path)).catch(() => undefined)
+    return cached ?? downloadCloud(att.path)
+  }
+  const blob = await idb<Blob | undefined>('readonly', (s) => s.get(att.path))
+  if (!blob) throw new Error('Bestand staat niet op dit apparaat')
+  return blob
+}
+
 /** Opent een bijlage in een nieuw tabblad. */
 export async function openFile(att: Attachment) {
   // Direct een venster openen, anders blokkeert de browser de pop-up na het wachten.
   const w = window.open('', '_blank')
   try {
-    let url: string
-    if (att.where === 'cloud') {
-      const cached = await idb<Blob | undefined>('readonly', (s) => s.get(CLOUD + att.path)).catch(() => undefined)
-      if (cached) url = URL.createObjectURL(cached)
-      else {
-        if (!supabase) throw new Error('Niet ingelogd')
-        const blob = await downloadCloud(att.path)
-        url = URL.createObjectURL(blob)
-      }
-    } else {
-      const blob = await idb<Blob | undefined>('readonly', (s) => s.get(att.path))
-      if (!blob) throw new Error('Bestand staat niet op dit apparaat')
-      url = URL.createObjectURL(blob)
-    }
+    const url = URL.createObjectURL(await loadFile(att))
     if (w) w.location.href = url
     else window.location.href = url
   } catch (e) {

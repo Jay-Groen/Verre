@@ -3,11 +3,13 @@ import { loadProfiles, useProfileCache } from '../lib/profiles'
 import { useStore } from '../store'
 import { sampleJapanTrip } from '../sample'
 import { daysBetween, fmtDay, todayIso } from '../lib/dates'
-import { Field, Modal } from './ui'
+import { Field, Modal, PhotoIcon } from './ui'
 import { CurrencyFields } from './CurrencyFields'
 import { addDays } from '../lib/dates'
 import { duplicateTrip } from '../lib/actions'
 import type { Trip } from '../types'
+import { copyCover } from '../lib/cover'
+import { CoverModal, CoverPhoto } from './Cover'
 
 export function TripList() {
   const { trips, select, createTrip, addTrip, deleteTrip, localTrips, importLocal, mode, access } = useStore()
@@ -20,6 +22,8 @@ export function TripList() {
   useEffect(() => {
     loadProfiles(Object.values(access).flatMap((a) => (a.owner ? [] : [a.ownerId ?? ''])))
   }, [access])
+  const [covering, setCovering] = useState<string | null>(null)
+  const coverTrip = trips.find((t) => t.id === covering)
   const [copying, setCopying] = useState<{ trip: Trip; name: string; start: string } | null>(null)
 
   return (
@@ -56,6 +60,21 @@ export function TripList() {
             const guest = access[t.id] && !access[t.id].owner
             return (
               <article key={t.id} className="trip-card" onClick={() => select(t.id)}>
+                <div className={'trip-cover' + (t.cover ? '' : ' none')}>
+                  {t.cover && <CoverPhoto cover={t.cover} />}
+                  <button
+                    className="cover-btn"
+                    aria-label={t.cover ? `Foto van ${t.name} wijzigen` : undefined}
+                    title={t.cover ? 'Foto wijzigen' : undefined}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setCovering(t.id)
+                    }}
+                  >
+                    <PhotoIcon />
+                    {!t.cover && 'Foto toevoegen'}
+                  </button>
+                </div>
                 <h3>{t.name}</h3>
                 {guest && <span className="badge soft shared-badge">👥 van {byId[access[t.id].ownerId ?? '']?.name ?? 'een medereiziger'}</span>}
                 <p>
@@ -101,6 +120,8 @@ export function TripList() {
         </div>
       )}
 
+      {coverTrip && <CoverModal trip={coverTrip} onClose={() => setCovering(null)} />}
+
       {copying && (
         <Modal
           title="Reis dupliceren"
@@ -120,7 +141,9 @@ export function TripList() {
             className="form-grid"
             onSubmit={(e) => {
               e.preventDefault()
-              addTrip(duplicateTrip(copying.trip, copying.name.trim(), copying.start))
+              const copy = duplicateTrip(copying.trip, copying.name.trim(), copying.start)
+              addTrip(copy)
+              copyCover(copying.trip, copy.id)
               setCopying(null)
             }}
           >

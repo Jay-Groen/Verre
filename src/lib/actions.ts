@@ -109,6 +109,8 @@ export function duplicateTrip(src: Trip, name: string, startDate: string): Trip 
     ...structuredClone(src),
     id: uid(),
     name,
+    // Het fotobestand hoort bij de oude reis; copyCover maakt er een eigen kopie van.
+    cover: undefined,
     startDate: mv(src.startDate),
     endDate: mv(src.endDate),
     stops: src.stops.map((s) => ({ ...s, id: stopIds.get(s.id)!, start: mv(s.start), end: mv(s.end), booked: false, booking: undefined })),
