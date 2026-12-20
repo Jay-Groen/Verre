@@ -2561,3 +2561,148 @@ body,
     flex: 1;
   }
 }
+
+/* ============ Planning: snel verwijderen en dagen verzetten ============ */
+.act {
+  grid-template-columns: auto 3.4rem 1fr auto 36px;
+}
+.trash {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+.trash:hover,
+.trash:focus-visible {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  color: var(--danger);
+}
+.day {
+  position: relative;
+}
+.day-head.can-drag {
+  cursor: grab;
+}
+.day-grip {
+  font-size: 1rem;
+  color: var(--muted);
+}
+.day.dragging {
+  opacity: 0.45;
+}
+.day-drop-hint {
+  position: absolute;
+  top: -0.8rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  padding: 0.25rem 0.9rem;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.day-shift {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.day-shift .btn {
+  min-width: 36px;
+  min-height: 32px;
+  justify-content: center;
+}
+.snack {
+  position: fixed;
+  left: 50%;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  z-index: 1500;
+  width: max-content;
+  max-width: min(640px, calc(100vw - 2rem));
+  margin-left: 0;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.6rem 0.6rem 1rem;
+  border-radius: 12px;
+  background: #16264a;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 12px 32px rgba(16, 22, 42, 0.35);
+  animation: snack-in var(--t) var(--ease) backwards;
+}
+@keyframes snack-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 16px);
+  }
+}
+.snack small {
+  display: block;
+  margin-top: 0.15rem;
+  color: #ffd9a0;
+}
+.snack button {
+  flex: none;
+  min-height: 40px;
+  padding: 0 0.7rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.snack button:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+.snack .snack-undo {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 720px) {
+  .act {
+    grid-template-columns: 3rem 1fr 40px;
+  }
+  .act .trash {
+    grid-column: 3;
+    grid-row: 1;
+    width: 40px;
+    height: 40px;
+  }
+  .day-grip {
+    display: none;
+  }
+  .day-shift .btn {
+    min-width: 44px;
+    min-height: 40px;
+  }
+}
+@media (max-width: 560px) {
+  .snack {
+    width: calc(100vw - 2rem);
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.2rem 0.5rem;
+    padding: 0.75rem 0.6rem 0.35rem 1rem;
+  }
+  .snack > span {
+    flex: 1 1 100%;
+  }
+}
+.days > .snack {
+  animation-delay: 0s;
+}

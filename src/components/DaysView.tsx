@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react'
-import type { Activity, Trip } from '../types'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { Activity, Idea, Trip } from '../types'
 import { useStore } from '../store'
 import { buildDays, dayCity, fitIdea, fmtHome, fmtHours, fmtMoney, norm, toHome, uid, type DayInfo } from '../lib/plan'
 import { fmtLong } from '../lib/dates'
-import { deleteDayTrip, moveActivity, newActivity, planIdea, saveDayTrip } from '../lib/actions'
+import { deleteDayTrip, moveActivity, newActivity, planIdea, saveDayTrip, swapDays } from '../lib/actions'
 import { ActivityForm, DayTripForm, type DayTripDraft } from './forms'
 import { haversine } from '../lib/schedule'
 import { cityAt } from '../lib/linkparse'
@@ -13,10 +13,24 @@ import { scheduleDay, sortDayByTime } from '../lib/schedule'
 import { removeBookingFiles } from '../lib/files'
 import { useWeather, weatherIcon, weatherTitle } from '../lib/weather'
 import { checkHours } from '../lib/hours'
-import { Empty } from './ui'
+import { Empty, TrashIcon } from './ui'
 
 const DRAG_ACT = 'application/x-activity'
 const DRAG_IDEA = 'application/x-idea'
+const DRAG_DAY = 'application/x-day'
+
+/** Melding onderaan met de kans om de laatste stap terug te draaien. */
+interface Notice {
+  id: string
+  text: string
+  warn?: string
+  undo: () => void
+  /** Opruimen dat pas mag als terugdraaien niet meer kan (bijv. bijlagen wissen). */
+  done?: () => void
+}
+
+/** Heeft deze dag een eigen programma dat je kunt verzetten? */
+const hasPlan = (d: DayInfo) => d.activities.length > 0 || !!d.dayTrip
 
 export function DaysView({ trip, onGoRoute }: { trip: Trip; onGoRoute: () => void }) {
   const update = useStore((s) => s.update)
@@ -61,6 +75,77 @@ export function DaysView({ trip, onGoRoute }: { trip: Trip; onGoRoute: () => voi
   }
   const weather = useWeather(trip)
 
+  const [notice, setNotice] = useState<Notice | null>(null)
+  const pending = useRef<Notice | null>(null)
+  const settle = () => {
+    pending.current?.done?.()
+    pending.current = null
+  }
+  const show = (n: Omit<Notice, 'id'>) => {
+    settle()
+    const next = { ...n, id: uid() }
+    pending.current = next
+    setNotice(next)
+  }
+  const closeNotice = () => {
+    settle()
+    setNotice(null)
+  }
+  useEffect(() => {
+    if (!notice) return
+    const t = setTimeout(closeNotice, 10000)
+    return () => clearTimeout(t)
+  }, [notice]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => settle, [])
+
+  const removeAct = (a: Activity) => {
+    update((t) => {
+      t.activities = t.activities.filter((x) => x.id !== a.id)
+    })
+    show({
+      text: a.ideaId ? `'${a.title}' is uit je planning. Het idee staat nog bij Ideeën.` : `'${a.title}' is verwijderd.`,
+      undo: () =>
+        update((t) => {
+          // Intussen opnieuw ingepland? Dan niet dubbel terugzetten.
+          if (t.activities.some((x) => x.id === a.id || (a.ideaId && x.ideaId === a.ideaId))) return
+          t.activities.push(structuredClone(a))
+        }),
+      done: () => removeBookingFiles(a.booking),
+    })
+  }
+  const dropIdea = (idea: Idea) => {
+    const set = (dropped: boolean) =>
+      update((t) => {
+        const i = t.ideas.find((x) => x.id === idea.id)
+        if (i) i.dropped = dropped
+      })
+    set(true)
+    show({ text: `'${idea.title}' is afgevallen. Je vindt het terug bij Ideeën, onder Alles.`, undo: () => set(false) })
+  }
+
+  const [dragDay, setDragDay] = useState<string | null>(null)
+  const moveDay = (from: string, to: string) => {
+    const a = days.find((d) => d.date === from)
+    const b = days.find((d) => d.date === to)
+    if (!a || !b || a === b) return
+    update((t) => swapDays(t, from, to))
+    const swap = hasPlan(b)
+    const moved = swap ? [a, b] : [a]
+    const booked = moved.some(
+      (d) => d.activities.some((x) => x.reserve === 'booked') || d.legs.some((l) => l.toId.startsWith('dt:') && l.booked),
+    )
+    const otherCity = a.stop && b.stop && norm(a.stop.city) !== norm(b.stop.city)
+    const warn = [
+      otherCity && `Let op: je slaapt op dag ${a.index + 1} in ${a.stop!.city} en op dag ${b.index + 1} in ${b.stop!.city}.`,
+      booked && 'Er zit iets geboekts bij, controleer de datum van je reservering.',
+    ].filter(Boolean)
+    show({
+      text: swap ? `Dag ${a.index + 1} en dag ${b.index + 1} zijn gewisseld.` : `Het programma van dag ${a.index + 1} staat nu op dag ${b.index + 1}.`,
+      warn: warn.join(' ') || undefined,
+      undo: () => update((t) => swapDays(t, from, to)),
+    })
+  }
+
   if (days.length === 0)
     return <Empty title="Geen dagen">Stel eerst de begin- en einddatum van je reis in.</Empty>
 
@@ -70,7 +155,9 @@ export function DaysView({ trip, onGoRoute }: { trip: Trip; onGoRoute: () => voi
     setDragOver(null)
     const actId = e.dataTransfer.getData(DRAG_ACT)
     const ideaId = e.dataTransfer.getData(DRAG_IDEA)
-    if (actId) update((t) => moveActivity(t, actId, date, beforeId))
+    const day = e.dataTransfer.getData(DRAG_DAY)
+    if (day) moveDay(day, date)
+    else if (actId) update((t) => moveActivity(t, actId, date, beforeId))
     else if (ideaId) update((t) => planIdea(t, ideaId, date))
   }
 
@@ -101,7 +188,7 @@ export function DaysView({ trip, onGoRoute }: { trip: Trip; onGoRoute: () => voi
         return (
           <section
             key={d.date}
-            className={'day' + (dragOver === d.date ? ' drag-over' : '')}
+            className={'day' + (dragOver === d.date && dragDay !== d.date ? ' drag-over' : '') + (dragDay === d.date ? ' dragging' : '')}
             style={{ '--stop': d.stop?.color ?? 'var(--line)' } as React.CSSProperties}
             onDragOver={(e) => {
               e.preventDefault()
@@ -112,7 +199,28 @@ export function DaysView({ trip, onGoRoute }: { trip: Trip; onGoRoute: () => voi
             }}
             onDrop={(e) => onDrop(e, d.date)}
           >
-            <header className="day-head">
+            {dragDay && dragDay !== d.date && dragOver === d.date && (
+              <span className="day-drop-hint">{hasPlan(d) ? `Wissel met dag ${d.index + 1}` : `Verzet naar dag ${d.index + 1}`}</span>
+            )}
+            <header
+              className={'day-head' + (hasPlan(d) ? ' can-drag' : '')}
+              draggable={hasPlan(d)}
+              title={hasPlan(d) ? 'Sleep om de hele dag te verzetten' : undefined}
+              onDragStart={(e) => {
+                e.dataTransfer.setData(DRAG_DAY, d.date)
+                e.dataTransfer.effectAllowed = 'move'
+                const box = e.currentTarget.parentElement!
+                const r = box.getBoundingClientRect()
+                e.dataTransfer.setDragImage(box, e.clientX - r.left, e.clientY - r.top)
+                // Pas na het maken van het sleepplaatje vervagen.
+                setTimeout(() => setDragDay(d.date))
+              }}
+              onDragEnd={() => {
+                setDragDay(null)
+                setDragOver(null)
+              }}
+            >
+              {hasPlan(d) && <span className="grip day-grip" aria-hidden>⋮⋮</span>}
               <div className="day-num">
                 <small>Dag</small>
                 <strong>{d.index + 1}</strong>
@@ -232,6 +340,17 @@ export function DaysView({ trip, onGoRoute }: { trip: Trip; onGoRoute: () => voi
                       {fmtHours(a.durationH)}
                       {a.cost ? ` · ${fmtMoney(a.cost, a.currency)}` : ''}
                     </span>
+                    <button
+                      className="trash"
+                      title="Uit planning verwijderen"
+                      aria-label={`${a.title} uit planning verwijderen`}
+                      onClick={(ev) => {
+                        ev.stopPropagation()
+                        removeAct(a)
+                      }}
+                    >
+                      <TrashIcon />
+                    </button>
                   </li>
                 )
               })}
@@ -259,6 +378,20 @@ export function DaysView({ trip, onGoRoute }: { trip: Trip; onGoRoute: () => voi
                 <button className="btn small ghost" onClick={() => update((t) => sortDayByTime(t, d.date))}>
                   ↕ Sorteer op tijd
                 </button>
+              )}
+              {hasPlan(d) && (
+                <span className="day-shift" role="group" aria-label="Hele dag verzetten">
+                  <small className="muted">Verzet dag</small>
+                  {([-1, 1] as const).map((step) => {
+                    const to = days[d.index + step]
+                    const label = to ? (hasPlan(to) ? `Wissel met dag ${to.index + 1}` : `Verzet naar dag ${to.index + 1}`) : undefined
+                    return (
+                      <button key={step} className="btn small ghost" disabled={!to} title={label} aria-label={label ?? 'Geen dag om naar te verzetten'} onClick={() => to && moveDay(d.date, to.date)}>
+                        {step < 0 ? '↑' : '↓'}
+                      </button>
+                    )
+                  })}
+                </span>
               )}
               <span className="spacer" />
               {plan.moveMin > 0 && <small className="muted">±{fmtDuration(plan.moveMin / 60)} onderweg</small>}
@@ -306,6 +439,9 @@ export function DaysView({ trip, onGoRoute }: { trip: Trip; onGoRoute: () => voi
                       <button className="btn small primary" onClick={() => update((t) => planIdea(t, i.id, d.date))}>
                         Plan hier
                       </button>
+                      <button className="trash" title="Idee laten vallen" aria-label={`${i.title} laten vallen`} onClick={() => dropIdea(i)}>
+                        <TrashIcon />
+                      </button>
                     </li>
                   )
                 })}
@@ -314,6 +450,28 @@ export function DaysView({ trip, onGoRoute }: { trip: Trip; onGoRoute: () => voi
           </section>
         )
       })}
+
+      {notice && (
+        <div className="snack" role="status" key={notice.id}>
+          <span>
+            {notice.text}
+            {notice.warn && <small>{notice.warn}</small>}
+          </span>
+          <button
+            className="snack-undo"
+            onClick={() => {
+              pending.current = null
+              notice.undo()
+              setNotice(null)
+            }}
+          >
+            Ongedaan maken
+          </button>
+          <button className="snack-close" aria-label="Melding sluiten" onClick={closeNotice}>
+            ✕
+          </button>
+        </div>
+      )}
 
       {editingDT && (
         <DayTripForm

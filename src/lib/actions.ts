@@ -13,6 +13,23 @@ export function moveActivity(trip: Trip, id: string, date: string, beforeId?: st
   day.forEach((a, i) => (a.order = i))
 }
 
+/**
+ * Wisselt het hele programma van twee dagen: activiteiten en dagtrip (met het vervoer daarvan).
+ * Is één van de dagen leeg, dan komt dat neer op verplaatsen. Verblijven en reizen tussen steden
+ * blijven staan, want die horen bij de route.
+ */
+export function swapDays(trip: Trip, a: string, b: string) {
+  if (a === b) return
+  const other = (d: string) => (d === a ? b : d === b ? a : d)
+  for (const x of trip.activities) x.date = other(x.date)
+  for (const dt of trip.dayTrips) {
+    const to = other(dt.date)
+    if (to === dt.date) continue
+    dt.date = to
+    for (const l of trip.legs) if (l.toId === `dt:${dt.id}:out` || l.toId === `dt:${dt.id}:back`) l.date = to
+  }
+}
+
 export function nextOrder(trip: Trip, date: string) {
   return trip.activities.filter((a) => a.date === date).reduce((m, a) => Math.max(m, a.order + 1), 0)
 }
